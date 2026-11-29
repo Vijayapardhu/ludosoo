@@ -69,7 +69,12 @@ export const GameSession = {
   },
 
   authenticate: async (idToken: string): Promise<void> => {
-    WsClient.send({ v: "ludo-ws/1", msgId: `auth_${Date.now()}`, ts: Date.now(), payload: { type: "client.hello", idToken } });
+    WsClient.send({
+      v: "ludo-ws/1",
+      msgId: `auth_${Date.now()}`,
+      ts: Date.now(),
+      payload: { type: "client.hello", idToken },
+    });
   },
 
   createRoom: (rulesetId: string, playerCount: number): void => {
@@ -107,7 +112,11 @@ export const GameSession = {
       v: "ludo-ws/1",
       msgId: `roll_${Date.now()}`,
       ts: Date.now(),
-      payload: { type: "player.action", roomId: currentRoomId, action: { type: "ROLL", seat, roll, seq } },
+      payload: {
+        type: "player.action",
+        roomId: currentRoomId,
+        action: { type: "ROLL", seat, roll, seq },
+      },
     });
   },
 
@@ -116,21 +125,38 @@ export const GameSession = {
       v: "ludo-ws/1",
       msgId: `move_${Date.now()}`,
       ts: Date.now(),
-      payload: { type: "player.action", roomId: currentRoomId, action: { type: "MOVE", seat, tokenId, roll, seq } },
+      payload: {
+        type: "player.action",
+        roomId: currentRoomId,
+        action: { type: "MOVE", seat, tokenId, roll, seq },
+      },
     });
   },
 
-  skip: (seat: number, reason: "TIMEOUT" | "DISCONNECTED" | "NO_LEGAL_MOVE", seq: number): void => {
+  skip: (
+    seat: number,
+    reason: "TIMEOUT" | "DISCONNECTED" | "NO_LEGAL_MOVE",
+    seq: number,
+  ): void => {
     WsClient.send({
       v: "ludo-ws/1",
       msgId: `skip_${Date.now()}`,
       ts: Date.now(),
-      payload: { type: "player.action", roomId: currentRoomId, action: { type: "SKIP", seat, reason, seq } },
+      payload: {
+        type: "player.action",
+        roomId: currentRoomId,
+        action: { type: "SKIP", seat, reason, seq },
+      },
     });
   },
 
   heartbeat: (): void => {
-    WsClient.send({ v: "ludo-ws/1", msgId: `hb_${Date.now()}`, ts: Date.now(), payload: { type: "heartbeat" } });
+    WsClient.send({
+      v: "ludo-ws/1",
+      msgId: `hb_${Date.now()}`,
+      ts: Date.now(),
+      payload: { type: "heartbeat" },
+    });
   },
 
   disconnect: (): void => {

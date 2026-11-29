@@ -98,7 +98,8 @@ export function AuthProvider({
   };
 
   // WS game server URL (dev default; overridable via env).
-  const wsUrl = process.env.EXPO_PUBLIC_GAME_SERVER_URL ?? "ws://localhost:3000/ws";
+  const wsUrl =
+    process.env.EXPO_PUBLIC_GAME_SERVER_URL ?? "ws://localhost:3000/ws";
   let wsConnected = false;
 
   // Connect to WS server and authenticate when a user signs in.

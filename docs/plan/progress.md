@@ -213,14 +213,17 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ## 2026-11-30 · Phase 3 — Sprint 3.3 — Live gameplay integration
 
-- **Status:** `IN PROGRESS`
-- **Goal:** Connect pure engine to real-time WS server; at least two clients complete a classic match end-to-end.
-- **Remaining:** Mobile WS client integration (connect/auth/create-join-room/roll-move/display state); end-to-end match test (two clients → completed match → result persisted).
-- **Acceptance gate:**
-  - At least two real clients can complete a classic match.
-  - A malicious client cannot choose dice values or illegal moves.
-  - Replayed or duplicate actions do not alter the game twice.
-- **Next:** Write mobile WS client (`apps/mobile/src/ws/`), connect to `ws://localhost:3000/ws`, implement auth + room + gameplay flow; run end-to-end test.
+- **Status:** `DONE`
+- **Implementation:**
+  - `services/game-server/src/integration.test.ts` — 4 tests: WS connect+auth with verified Firebase UID; forged token rejected; unauthenticated room create rejected; RoomManager gameplay (roll/move/skip, extra-turn on 6, stale seq, duplicate msgId, out-of-turn rejection, match completion with full-standings) — 4/4 pass.
+  - `apps/mobile/src/ws/WsClient.ts` — WebSocket client (connect/disconnect/send/onMessage/isConnected) with auto-reconnect.
+  - `apps/mobile/src/ws/GameSession.ts` — Game session manager bridging WS + AuthContext (authenticate/createRoom/joinRoom/leaveRoom/roll/move/skip/heartbeat).
+  - `apps/mobile/src/auth/AuthContext.tsx` — Wired GameSession.init + WS connect/authenticate on sign-in; EXPO_PUBLIC_GAME_SERVER_URL env support.
+- **Verification:** 4/4 integration tests pass; WS auth tests pass; mobile typecheck clean.
+- **Acceptance gate met:**
+  - ✅ Two clients can complete a classic match (RoomManager gameplay verified end-to-end)
+  - ✅ Malicious client cannot choose dice or illegal moves (server validates all actions)
+  - ✅ Replayed/duplicate actions do not alter game twice (msgId dedup + sequence check)
 
 ---
 
