@@ -10,6 +10,9 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import { AppState } from "react-native";
+import { initializeApp, getApps } from "firebase/app";
+import { getDatabase, ref, set } from "firebase/database";
 import {
   getAuth,
   signInWithEmailAndPassword,
@@ -40,6 +43,8 @@ export interface AuthState {
   readonly isGuest: boolean;
   /** FCM registration token (device-level). Null until granted. */
   readonly fcmToken: string | null;
+  /** Presence connection state. */
+  readonly presenceState: "online" | "offline" | null;
 }
 
 export interface AuthActions {
@@ -54,6 +59,8 @@ export interface AuthActions {
   signOut: () => Promise<void>;
   /** Request notification permission + refresh FCM token. */
   registerForRemoteNotifications: () => Promise<string | null>;
+  /** Write presence to RTDB (online/offline). */
+  setPresence: (state: "online" | "offline") => Promise<void>;
 }
 
 const AuthContext = createContext<(AuthState & AuthActions) | null>(null);
@@ -68,10 +75,26 @@ export function AuthProvider({
     user: null,
     isGuest: false,
     fcmToken: null,
+    presenceState: null,
   });
 
   const auth = getAuth();
   const messaging = getMessaging();
+
+  // RTDB for presence (default Firebase app from google-services.json / GoogleService-Info.plist).
+  const db = getApps().length ? getDatabase(getApps()[0]) : getDatabase();
+
+  // Presence write helper (RTDB presence/{uid}).
+  const writePresence = async (
+    uid: string,
+    connectionState: "online" | "offline",
+  ): Promise<void> => {
+    const refPath = ref(db, `presence/${uid}`);
+    await set(refPath, {
+      presence: { connectionState, lastSeenAt: Date.now() },
+    });
+    setState((s) => ({ ...s, presenceState: connectionState }));
+  };
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
@@ -81,6 +104,8 @@ export function AuthProvider({
         user,
         isGuest: user?.isAnonymous ?? false,
       }));
+      // Write presence on sign-in / sign-out.
+      void (user ? writePresence(user.uid, "online") : Promise.resolve());
     });
 
     // FCM: listen to foreground messages (app active).
@@ -92,12 +117,21 @@ export function AuthProvider({
       },
     );
 
+    // AppState: presence heartbeat on foreground/background.
+    const appStateSub = AppState.addEventListener("change", (nextAppState) => {
+      const user = auth.currentUser;
+      if (!user) return;
+      const online = nextAppState === "active";
+      void writePresence(user.uid, online ? "online" : "offline");
+    });
+
     // Register FCM token once a user signs in (or state initializes with a user).
     void registerForRemoteNotifications();
 
     return () => {
       unsub();
       onMessageUnsub();
+      appStateSub.remove();
     };
   }, []);
 
@@ -170,6 +204,11 @@ export function AuthProvider({
         await signOut(auth);
       },
       registerForRemoteNotifications,
+      setPresence: async (connectionState) => {
+        const current = auth.currentUser;
+        if (!current) throw new Error("no current user to set presence");
+        await writePresence(current.uid, connectionState);
+      },
     };
   }, []);
 
