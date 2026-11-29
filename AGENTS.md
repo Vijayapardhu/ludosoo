@@ -1,0 +1,37 @@
+# AGENTS.md — Ludo project
+
+Concise instructions for AI devs. Source of truth: `srs.md` (SRS v2.0) + `agileplan.md` (Agile v1.0). Do not silently change architecture or invent game rules; record decisions in `docs/decisions/`, plan changes in `docs/plan/progress.md`, ask on ambiguity.
+
+## Architecture & package boundaries
+Monorepo (approved plan §3). Server-authoritative. **Firebase = identity + durable data + presence + trusted workflows, NOT live gameplay transport.** Live gameplay over secure WebSockets.
+
+- `packages/game-engine` — pure TS rules/state; no Firebase/WS/UI; no randomness inside; server supplies dice; versioned rulesets.
+- `packages/protocol` — shared message schemas/versioning; strict types.
+- `packages/firebase`, `packages/config`, `packages/ui`.
+- `services/game-server` — authoritative WS; verifies Firebase ID tokens (Admin SDK); UID from token only; validates+orders actions; room membership; sequence numbers/action IDs; rejects duplicate/stale/out-of-turn; turn timers; trusted persistence; not built yet.
+- `services/functions` — trusted non-latency workflows; notifications; result processing.
+- `apps/mobile` (RN+Expo), `apps/web` (Next.js optional), `apps/admin`.
+- `firebase/` rules + indexes. `docs/` plan/architecture/decisions/rulesets/protocol/testing/runbooks.
+
+(Sprint 0.1: only docs; packages scaffolded Sprint 0.2.)
+
+## Current sprint & next task
+See `docs/plan/progress.md`. **Sprint 0.1 IN PROGRESS**; blocked items in `docs/decisions/open-questions.md`. Next: close Sprint 0.1 after owner approvals (extended geometry ADR-0002, placement ADR-0005, etc.), then **Sprint 0.2 scaffold**.
+
+## Development commands
+(Sprint 0.2 will add; verify before running.) Target: `npm install`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:emulators`, per-package equivalents. Currently only `srs.md`, `agileplan.md`, `docs/`, `.gitignore`, `AGENTS.md`, `README.md`.
+
+## Coding & testing conventions
+Strict TypeScript; no `any`; small pure functions; engine independent; protocol-versioned; immutable state transitions. Tests: legal/illegal moves, entry/dice, capture/safe, home/finish, extra-turns/3-sixes, every player count, deterministic replay; multiplayer integration; security; rules tests via emulator. TDD. Do not weaken tests to pass; fix root cause; report actual results; never claim success not observed.
+
+## Rulesets
+Versioned config. `classic-v1` approved. `extended-6p-v1`/`extended-8p-v1` DRAFT. Match retains started version. Docs `docs/rulesets/`. Approved rules not invented.
+
+## Git & secret-handling
+Feature branch per sprint; no direct default-branch commits; no force-push/history rewrite/destructive ops without explicit approval; no secrets committed; `.env` ignored; `.env.example` safe placeholders; inspect staged diff; no generated output. No production deploy without explicit approval; production read-only by default.
+
+## Documentation requirements
+Update README, docs/*, `docs/plan/progress.md`, `CHANGELOG.md`, `.env.example` as applicable; ADR for material decisions; end-of-task report per master prompt §9; sprint report §10.
+
+## Key decisions & constraints
+See `docs/decisions/`. Server authoritative; no client-supplied dice/positions/results; verify Firebase tokens; least privilege; no secrets; SRS §14 unresolved items tracked. Known truncation: `agileplan.md` source ends Sprint 7.1; nothing invented.
