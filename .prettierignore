@@ -4,3 +4,5 @@ coverage
 *.md
 srs.md
 agileplan.md
+google-services.json
+GoogleService-Info.plist
