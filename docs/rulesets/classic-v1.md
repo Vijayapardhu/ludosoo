@@ -18,7 +18,7 @@ Engine-level model (independent of pixel layout):
 
 - `TRACK_LENGTH = 52` shared squares in a cycle, indices `0..51`.
 - `SECTOR = 13` squares per player sector.
-- `START_SQUARE[i] = i * 13` for seat `i` (0-based). 4 players → starts at `0, 13, 26, 39`.
+- **Standard four-player board ALWAYS** (SRS §5.1 + owner 2026-11-30): 4 sectors; `START_SQUARE = [0,13,26,39]`. **Player count 2/3/4 = which seats are occupied; seat `i` → `START_SQUARE[i]`, first-N seats.** Unused sectors stay empty. (Owner-approved; corrects earlier `i*13`+N-stars generalization in my draft.)
 - `HOME_COLUMN_LENGTH = 5` private squares per player (`home[0..4]`), entered only by that player's tokens, cannot be captured or entered by others.
 - `TOTAL_DISTANCE = TRACK_LENGTH + HOME_COLUMN_LENGTH = 57` steps from entry to finished.
 
@@ -33,9 +33,8 @@ Engine-level model (independent of pixel layout):
 
 ### Safe squares
 
-`SAFE = { all START_SQUARE[i] } ∪ { (START_SQUARE[i] + 8) mod 52 for each seat i }`.
-For classic 4-player: starts `{0,13,26,39}` + stars `{8,21,34,47}` = **8 safe squares** (the classic star squares; star offset +8 within each sector).
-Safe squares apply only to shared track (not home column). Tokens on safe squares cannot be captured. Multiple tokens (own or opponent) may occupy a safe square; no capture occurs there.
+Classic 4-player standard board: **4 star squares `STAR = {8,21,34,47}` always safe** (+8 within each sector) + occupied start squares. 
+`SAFE = { START_SQUARE[i] : seat i occupied } ∪ STAR`. For classic 4-player: starts `{0,13,26,39}` + `{8,21,34,47}` = **8 safe squares**. Star offset +8 **confirmed**. Safe squares apply only to shared track (not home column). Tokens on safe squares cannot be captured; multiple tokens may occupy. **Classic 2/3-player:** standard 4p board, first-N seats, `SAFE = occupied starts ∪ all 4 stars` (owner-approved 2026-11-30).
 
 ## 3. Entry rule
 

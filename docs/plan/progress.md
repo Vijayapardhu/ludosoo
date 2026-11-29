@@ -90,3 +90,26 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 - **Known limitations / follow-up:** see Sprint 0.2 notes; no gameplay; no WS; no Firebase; CI unverified; audit; **retention/account-deletion (Sprint 2); free hosting (Sprint 3); framework (Sprint 3); final SLOs; prod approval**.
 - **Commit/PR:** branch `sprint-0.2-scaffold`; commits pending.
 
+
+
+---
+
+## 2026-11-30 · Phase 1 · Sprint 1.1 — Game state and ruleset model
+
+- **Status:** `DONE` (gate: engine initializes every approved player count + ruleset; serialization round-trips; unit tests pass).
+- **Objective:** typed game state, versioned ruleset, board/path representation, deterministic serialization, engine error + validation types. No networking/UI. **No gameplay moves (Sprint 1.2/1.3).**
+- **Rule clarification surfaced + owner-approved (not silently invented):** my `classic-v1.md` draft `i*13`+N-stars for N<4 conflicted with SRS "standard four-player Ludo board". Owner picked: **standard 4p board always; first-N seats; +4 stars `{8,21,34,47}`; seat i→STARTS[i]; track=52/total=57 always.** `docs/rulesets/classic-v1.md` §2 + safe section corrected; recorded. Extended remains separate `radial-sector-13` L=13N.
+- **Implementation:**
+  - `packages/game-engine/src/types.ts` `MatchState/Player/Token/Turn/MatchStatus/TurnPhase/RulesetId`, `BASE_PROGRESS=-1`, progress model; `MatchConfig`.
+  - `src/errors.ts` `EngineErrorCode`, `EngineError`, `ValidationResult`, `EngineResult`.
+  - `src/ruleset.ts` `Ruleset`, `MatchEndMode='full-standings'`, `ExtraTurnPolicy`, `CLASSIC_V1`, `EXTENDED_6P_V1`, `EXTENDED_8P_V1`, `RULESETS`, `getRuleset`, `safeSquares`. classic `track=52,total=57,sector=13,home=5,entry=6,onSix,3sixes,exactFinish,star+8,4stars,first-N`; extended `L=13N,total=13N+5,2N stars`. 
+  - `src/state.ts` `createMatch` (validate ruleset id, allowed playerCount, unique non-empty ids; seats=index; 4 tokens base; turn seat0 ROLL; seq0; placements[]; **no shuffle/no randomness**).
+  - `src/serialize.ts` deterministic `serializeMatch`/`deserializeMatch`/`canonicalize` (sorted keys; players by seat; tokens by id; runtime shape check).
+  - `src/index.ts` exports; `ENGINE_VERSION=0.1.0`. 
+  - removed scaffold `isEngineScaffolded`.
+- **Files changed:** `packages/game-engine/src/{types,errors,ruleset,state,serialize,index}.ts`, tests `state.test.ts`,`index.test.ts`; `docs/rulesets/classic-v1.md`; `CHANGELOG.md`; progress. 
+- **Verification (actual):** `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run format`. **Engine 16/16 passing**; **full suite 22/22** (game-server1, config3, firebase1, protocol1 + engine16); build/typecheck/lint/format clean. **No Firebase/emulator/multi-client/on-device run.** One fix observed: removed unused `RulesetId` import (TS6133). 
+- **Manual verification:** asserted classic + extended approved values; safe-set for N=2/3/4 + extended; round-trip + key-order + invalid-state rejection. 
+- **Known limitations / follow-up:** no movement/capture/extra-turn application/finish/win (1.2/1.3); no action validation application; no replay harness; initial turn-order shuffle Sprint 3. 
+- **Commit/PR:** branch `sprint-1.1-engine-state`; commit pending. 
+
