@@ -359,7 +359,7 @@ describe("Sprint 3.3 — RoomManager gameplay", () => {
     expect(standings).toContain(1);
   });
 
-  it("disconnect triggers grace then auto-skip + disconnect event", () => {
+  it("disconnect triggers grace then auto-skip + disconnect event", async () => {
     const rm = new RoomManager();
     const sent: string[] = [];
     const send = (data: string) => sent.push(data);
@@ -379,7 +379,7 @@ describe("Sprint 3.3 — RoomManager gameplay", () => {
     // After grace (60s) the timer would fire auto-skip. We can't wait 60s in test,
     // but we can verify member is marked disconnected.
     // Call autoSkipAndRemove directly to simulate grace expiry.
-    rm.autoSkipAndRemove(created.roomId, "player-a");
+    await rm.autoSkipAndRemove(created.roomId, "player-a");
 
     // Player-a should be removed from room.
     const state = rm.getRoomState(roomId, "player-b");
@@ -414,7 +414,7 @@ describe("Sprint 3.3 — RoomManager gameplay", () => {
     }
   });
 
-  it("all-player disconnect removes empty room", () => {
+  it("all-player disconnect removes empty room", async () => {
     const rm = new RoomManager();
     const created = rm.createRoom({
       rulesetId: "classic-v1",
@@ -432,8 +432,8 @@ describe("Sprint 3.3 — RoomManager gameplay", () => {
     rm.markDisconnected("player-b");
 
     // Auto-skip and remove both.
-    rm.autoSkipAndRemove(roomId, "player-a");
-    rm.autoSkipAndRemove(roomId, "player-b");
+    await rm.autoSkipAndRemove(roomId, "player-a");
+    await rm.autoSkipAndRemove(roomId, "player-b");
 
     // Room should be deleted when empty.
     const state = rm.getRoomState(roomId, "player-a");

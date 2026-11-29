@@ -348,10 +348,7 @@ async function handlePlayerAction(
   // Persist match result on completion (idempotent, server-authoritative).
   if (result.ok && result.state && result.state.status === "COMPLETED") {
     try {
-      const persisted = await persistMatchResult(
-        action.roomId,
-        result.state,
-      );
+      const persisted = await persistMatchResult(action.roomId, result.state);
       // Broadcast match.persisted event.
       broadcastRoom(conn, action.roomId, {
         type: "match.event",
