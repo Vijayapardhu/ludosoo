@@ -15,6 +15,7 @@ import { parseServerEnv, type ServerEnv } from "@ludo/config";
 import { verifyIdToken, type VerifiedIdentity } from "@ludo/firebase";
 import { type MatchState } from "@ludo/game-engine";
 import { RoomManager } from "./room.js";
+import { persistResult as persistMatchResult } from "./result.js";
 import type {
   ClientHello,
   ClientReconnect,
@@ -152,7 +153,7 @@ export function buildServer(env: ServerEnv = parseServerEnv()): Server {
             sendError(ws, "not_authenticated", "authenticate first");
             return;
           }
-          handlePlayerAction(conn, payload as PlayerAction, msgId);
+          await handlePlayerAction(conn, payload as PlayerAction, msgId);
           break;
 
         case "heartbeat":
@@ -312,13 +313,13 @@ function handleLeaveRoom(
   );
 }
 
-function handlePlayerAction(
+async function handlePlayerAction(
   conn: AuthedConn,
   action: PlayerAction,
   msgId: string,
-): void {
+): Promise<void> {
   const uid = conn.uid;
-  const { result, events } = roomManager.applyAction(
+  const { result, events } = await roomManager.applyAction(
     action.roomId,
     uid,
     msgId,
@@ -343,6 +344,33 @@ function handlePlayerAction(
   // Broadcast match events to all room members (each contains incremental delta).
   for (const ev of events) {
     broadcastRoom(conn, action.roomId, ev);
+  }
+  // Persist match result on completion (idempotent, server-authoritative).
+  if (result.ok && result.state && result.state.status === "COMPLETED") {
+    try {
+      const persisted = await persistMatchResult(
+        action.roomId,
+        result.state,
+      );
+      // Broadcast match.persisted event.
+      broadcastRoom(conn, action.roomId, {
+        type: "match.event",
+        roomId: action.roomId,
+        event: {
+          kind: "match.persisted",
+          written: persisted.written,
+          idempotencyKey: persisted.idempotencyKey,
+        },
+      });
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          msg: "match_result_persist_failed",
+          roomId: action.roomId,
+          err: (err as Error).message,
+        }),
+      );
+    }
   }
   // No full room.state broadcast on every action — only on create/join/reconnect.
 }

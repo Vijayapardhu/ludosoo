@@ -146,6 +146,11 @@ export interface MatchEvent {
       }
     | { readonly kind: "match.end"; readonly standings: readonly number[] }
     | {
+        readonly kind: "match.persisted";
+        readonly written: boolean;
+        readonly idempotencyKey: string;
+      }
+    | {
         readonly kind: "disconnect";
         readonly seat: number;
         readonly reason: "TIMEOUT" | "DISCONNECTED";

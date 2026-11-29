@@ -304,6 +304,23 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ---
 
+## 2026-11-30 · Phase 6 — Sprint 6.1 — Results and match history
+
+- **Status:** `IN PROGRESS`
+- **Goal:** Persist completed matches safely (idempotent, server-authoritative, no Cloud Functions).
+- **Implementation plan:**
+  - `services/game-server/src/result.ts` — `persistResult(roomId, state, placements)` with idempotency key; server-side result validation before persistence; retry-safe (store exactly once).
+  - `services/game-server/src/room.ts` — on `match.end`, call `persistResult`; emit `match.persisted` event.
+  - `services/game-server/src/firestore-results.ts` — Firestore writes via Admin SDK (users/{uid}/matchHistory, matches/{matchId}); deny-default rules already in place (no client writes).
+  - `apps/mobile/src/screens/MatchHistoryScreen.tsx` — match history list (matchId, ruleset, placements, completedAt).
+  - Connect match history to home screen navigation.
+- **Acceptance gate:**
+  - A result is stored exactly once even when processing is retried (idempotency key).
+  - Players can retrieve completed match history from Firestore via server.
+  - No client can write authoritative match results (deny-default rules).
+
+---
+
 ## 2026-11-30 — Phase 2 — Sprint 2.3 — Presence + notifications (RTDB + FCM, NO Cloud Functions)
 
 - **Status:** `DONE` — gate met: RTDB presence node + deny-default rules; server-side FCM sender with failure isolation; unit tests; real-device FCM delivery verified twice on ZA222MJKMJ; presence heartbeat (AppState→RTDB) wired in mobile AuthContext.

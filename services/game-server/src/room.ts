@@ -20,11 +20,12 @@ import {
   type Ruleset,
   type RulesetId,
 } from "@ludo/game-engine";
+import { persistResult } from "./result.js";
 import type { MatchEvent } from "./protocol.js";
 
 export interface RoomMember {
   readonly uid: string;
-  /** WebSocket send function. */
+  /** WebSocket send function (may be replaced on reconnect). */
   send: (data: string) => void;
   readonly seat: number;
   readonly connectedAt: number;
@@ -63,16 +64,12 @@ interface CreateRoomInput {
 export class RoomManager {
   private rooms = new Map<string, RoomInternal>();
 
-  createRoom(
-    input: CreateRoomInput,
-  ): RoomCreated | { ok: false; error: string } {
+  createRoom(input: CreateRoomInput): RoomCreated | { ok: false; error: string } {
     const ruleset = getRuleset(input.rulesetId as RulesetId);
     if (!ruleset) return { ok: false, error: "unknown_ruleset" };
     if (!ruleset.playerCounts.includes(input.playerCount))
       return { ok: false, error: "player_count_not_allowed" };
 
-    // Seat 0 = creator; remaining seats filled with bot placeholders so
-    // playerCounts matches; real players join later via joinRoom.
     const playerIds = Array.from({ length: input.playerCount }, (_, i) =>
       i === 0 ? input.creatorUid : `__placeholder_${i}__`,
     );
@@ -113,6 +110,24 @@ export class RoomManager {
       roomId,
       seat: 0,
     };
+  }
+
+  private addMember(
+    room: RoomInternal,
+    uid: string,
+    send: (data: string) => void,
+    seat: number,
+  ): void {
+    room.members.set(uid, {
+      uid,
+      send,
+      seat,
+      connectedAt: Date.now(),
+      lastSeenAt: Date.now(),
+      connected: true,
+      disconnectTimerId: null,
+    });
+    room.seatToUid.set(seat, uid);
   }
 
   joinRoom(
@@ -163,9 +178,7 @@ export class RoomManager {
     roomId: string,
     uid: string,
     send: (data: string) => void,
-  ):
-    | { type: "room.state"; roomId: string; state: MatchState }
-    | { ok: false; error: string } {
+  ): { type: "room.state"; roomId: string; state: MatchState } | { ok: false; error: string } {
     const room = this.rooms.get(roomId);
     if (!room) return { ok: false, error: "room_not_found" };
     const member = room.members.get(uid);
@@ -182,22 +195,276 @@ export class RoomManager {
   }
 
   /**
-   * Server-authoritative action application. Verify turn, sequence, dedup,
-   * then engine apply. Returns result + match events for broadcast.
+   * Mark a member as disconnected; start grace timer → auto-skip + remove.
    */
-  applyAction(
-    roomId: string,
-    uid: string,
-    msgId: string,
-    action: EngineAction,
-  ): {
+  markDisconnected(uid: string): void {
+    // Find which room this uid is in
+    for (const room of this.rooms.values()) {
+      const m = room.members.get(uid);
+      if (!m) continue;
+      m.connected = false;
+      m.lastSeenAt = Date.now();
+      m.disconnectTimerId = setTimeout(() => {
+        void this.autoSkipAndRemove(room.roomId, uid);
+      }, room.timer.graceMs).unref?.();
+      return;
+    }
+  }
+
+  /** Auto-skip the disconnected member's turn then remove them. */
+  async autoSkipAndRemove(roomId: string, uid: string): Promise<void> {
+    const room = this.rooms.get(roomId);
+    if (!room) return;
+    const m = room.members.get(uid);
+    const seat = m?.seat;
+    if (seat !== undefined && room.matchState.turn.seat === seat) {
+      const { result, events } = await this.applyAction(
+        room.roomId,
+        uid,
+        `autoskip_${Date.now()}`,
+        {
+          type: "SKIP",
+          seat,
+          reason: "DISCONNECTED",
+          seq: room.matchState.matchSequence,
+        },
+      );
+      if (result.ok) {
+        // Emit disconnect event after skip.
+        events.push({
+          type: "match.event",
+          roomId: room.roomId,
+          event: { kind: "disconnect", seat, reason: "DISCONNECTED" },
+        });
+        // Broadcast all events (skip + disconnect).
+        for (const ev of events) {
+          room.members.forEach((member) => {
+            member.send(
+              JSON.stringify({
+                v: "ludo-ws/1",
+                msgId: `autoskip-event-${Date.now()}`,
+                ts: Date.now(),
+                payload: ev,
+              }),
+            );
+          });
+        }
+      }
+    }
+    this.removeMember(room, uid);
+  }
+
+  private removeMember(room: RoomInternal, uid: string): void {
+    const m = room.members.get(uid);
+    if (!m) return;
+    if (m.disconnectTimerId) clearTimeout(m.disconnectTimerId);
+    room.members.delete(uid);
+    room.seatToUid.delete(m.seat);
+    if (room.members.size === 0) {
+      this.stopTimer(room);
+      this.rooms.delete(room.roomId);
+    }
+  }
+
+  private startTurnTimer(room: RoomInternal): void {
+    this.stopTimer(room);
+    const seat = room.matchState.turn.seat;
+    const uid = room.seatToUid.get(seat);
+    if (!uid) return;
+    room.timer.deadlineAt = Date.now() + room.timer.timeoutMs;
+    room.timer.autoPlayed = false;
+
+    // Grace timer: after graceMs, seat becomes auto-skip eligible.
+    room.timer.graceTimerId = setTimeout(() => {
+      // Grace elapsed; actual auto-play fires at timeoutMs.
+    }, room.timer.graceMs).unref?.();
+
+    // Timeout timer: auto-play.
+    room.timer.timerId = setTimeout(() => {
+      void this.autoPlayTurn(room, seat);
+    }, room.timer.timeoutMs).unref?.();
+  }
+
+  private restartTurnTimer(room: RoomInternal): void {
+    this.startTurnTimer(room);
+  }
+
+  private stopTimer(room: RoomInternal): void {
+    if (room.timer.timerId) clearTimeout(room.timer.timerId);
+    if (room.timer.graceTimerId) clearTimeout(room.timer.graceTimerId);
+    room.timer.timerId = null;
+    room.timer.graceTimerId = null;
+    room.timer.deadlineAt = null;
+  }
+
+  /** Auto-play: server supplies a roll (dice) then auto-moves first legal token or skips. */
+  private async autoPlayTurn(room: RoomInternal, seat: number): Promise<void> {
+    if (room.timer.autoPlayed) return;
+    room.timer.autoPlayed = true;
+
+    const player = room.matchState.players.find((p) => p.seat === seat);
+    if (!player || player.forfeited) {
+      const { events } = await this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      for (const ev of events) {
+        room.members.forEach((member) => {
+          member.send(
+            JSON.stringify({
+              v: "ludo-ws/1",
+              msgId: `autoplay-event-${Date.now()}`,
+              ts: Date.now(),
+              payload: ev,
+            }),
+          );
+        });
+      }
+      return;
+    }
+
+    const uid = room.seatToUid.get(seat);
+    if (!uid) return;
+
+    // Server supplies dice (Sprint 3 placeholder: deterministic by matchSequence).
+    if (room.matchState.turn.phase === "ROLL") {
+      const roll = (room.matchState.matchSequence % 6) + 1;
+      const result = await this.applyAction(
+        room.roomId,
+        uid,
+        `autoplay_${Date.now()}`,
+        {
+          type: "ROLL",
+          seat,
+          roll,
+          seq: room.matchState.matchSequence,
+        },
+      );
+      if (result.result.ok && result.result.state) {
+        room.matchState = result.result.state;
+        if (room.matchState.turn.phase === "MOVE") {
+          setTimeout(() => void this.autoMoveFirstLegal(room, seat), 500).unref?.();
+        }
+      }
+      return;
+    }
+
+    if (room.matchState.turn.phase === "MOVE") {
+      await this.autoMoveFirstLegal(room, seat);
+    }
+  }
+
+  private async autoMoveFirstLegal(room: RoomInternal, seat: number): Promise<void> {
+    const roll = room.matchState.turn.roll;
+    if (roll === null) {
+      const { events } = await this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      for (const ev of events) {
+        room.members.forEach((member) => {
+          member.send(
+            JSON.stringify({
+              v: "ludo-ws/1",
+              msgId: `autoplay-event-${Date.now()}`,
+              ts: Date.now(),
+              payload: ev,
+            }),
+          );
+        });
+      }
+      return;
+    }
+    const moves = legalMoves(room.matchState, seat, roll);
+    if (moves.length === 0) {
+      const { events } = await this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      for (const ev of events) {
+        room.members.forEach((member) => {
+          member.send(
+            JSON.stringify({
+              v: "ludo-ws/1",
+              msgId: `autoplay-event-${Date.now()}`,
+              ts: Date.now(),
+              payload: ev,
+            }),
+          );
+        });
+      }
+      return;
+    }
+    const tokenId = moves[0]!; // canonical: first legal token id ascending (safe: length > 0 checked)
+    const uid = room.seatToUid.get(seat);
+    if (!uid) return;
+    const seq = room.matchState.matchSequence ?? 0;
+    const result = await this.applyAction(room.roomId, uid, `autoplay_${Date.now()}`, {
+      type: "MOVE",
+      seat,
+      tokenId,
+      seq,
+    });
+    if (result.result.ok && result.result.state) {
+      room.matchState = result.result.state;
+      // Check if match completed and persist
+      if (room.matchState.status === "COMPLETED") {
+        const persistResult_ = await persistResult(room.roomId, room.matchState);
+        room.members.forEach((member) => {
+          member.send(
+            JSON.stringify({
+              v: "ludo-ws/1",
+              msgId: `match-persisted-${Date.now()}`,
+              ts: Date.now(),
+              payload: {
+                type: "match.event",
+                roomId: room.roomId,
+                event: {
+                  kind: "match.persisted",
+                  written: persistResult_.written,
+                  idempotencyKey: persistResult_.idempotencyKey,
+                },
+              },
+            }),
+          );
+        });
+      }
+    }
+  }
+
+  /** Skip a player's turn, returning events for broadcast. */
+  private async skipTurn(
+    room: RoomInternal,
+    seat: number,
+    reason: "TIMEOUT" | "DISCONNECTED" | "NO_LEGAL_MOVE",
+  ): Promise<{
     result: {
       ok: boolean;
       error?: { code: string; message: string };
       state?: MatchState;
     };
     events: MatchEvent[];
-  } {
+  }> {
+    const uid = room.seatToUid.get(seat);
+    if (!uid)
+      return {
+        result: { ok: false, error: { code: "not_in_room", message: "" } },
+        events: [],
+      };
+    return await this.applyAction(room.roomId, uid, `autoskip_${Date.now()}`, {
+      type: "SKIP",
+      seat,
+      reason,
+      seq: room.matchState.matchSequence,
+    });
+  }
+
+  /** Server-authoritative action application. Verify turn, sequence, dedup,
+   * then engine apply. Returns result + match events for broadcast. */
+  async applyAction(
+    roomId: string,
+    uid: string,
+    msgId: string,
+    action: EngineAction,
+  ): Promise<{
+    result: {
+      ok: boolean;
+      error?: { code: string; message: string };
+      state?: MatchState;
+    };
+    events: MatchEvent[];
+  }> {
     const room = this.rooms.get(roomId);
     if (!room)
       return {
@@ -303,10 +570,21 @@ export class RoomManager {
       });
     }
     if (newState.status === "COMPLETED") {
+      // Persist match result before broadcasting match.end (durable before reporting).
+      const persistResult_ = await persistResult(roomId, newState);
       events.push({
         type: "match.event",
         roomId,
         event: { kind: "match.end", standings: newState.placements },
+      });
+      events.push({
+        type: "match.event",
+        roomId,
+        event: {
+          kind: "match.persisted",
+          written: persistResult_.written,
+          idempotencyKey: persistResult_.idempotencyKey,
+        },
       });
     } else if (newState.turn.seat !== seat) {
       events.push({
@@ -327,255 +605,6 @@ export class RoomManager {
   getTurnDeadline(roomId: string): number | null {
     const room = this.rooms.get(roomId);
     return room?.timer.deadlineAt ?? null;
-  }
-
-  /* ---------- private ---------- */
-
-  private addMember(
-    room: RoomInternal,
-    uid: string,
-    send: (data: string) => void,
-    seat: number,
-  ): void {
-    room.members.set(uid, {
-      uid,
-      send,
-      seat,
-      connectedAt: Date.now(),
-      lastSeenAt: Date.now(),
-      connected: true,
-      disconnectTimerId: null,
-    });
-    room.seatToUid.set(seat, uid);
-  }
-
-  /** Mark a member as disconnected; start grace timer → auto-skip + remove. */
-  markDisconnected(uid: string): void {
-    // Find which room this uid is in
-    for (const room of this.rooms.values()) {
-      const m = room.members.get(uid);
-      if (!m) continue;
-      m.connected = false;
-      m.lastSeenAt = Date.now();
-      m.disconnectTimerId = setTimeout(() => {
-        this.autoSkipAndRemove(room.roomId, uid);
-      }, room.timer.graceMs).unref?.();
-      return;
-    }
-  }
-
-  /** Auto-skip the disconnected member's turn then remove them. */
-  autoSkipAndRemove(roomId: string, uid: string): void {
-    const room = this.rooms.get(roomId);
-    if (!room) return;
-    const m = room.members.get(uid);
-    const seat = m?.seat;
-    if (seat !== undefined && room.matchState.turn.seat === seat) {
-      const { result, events } = this.applyAction(
-        room.roomId,
-        uid,
-        `autoskip_${Date.now()}`,
-        {
-          type: "SKIP",
-          seat,
-          reason: "DISCONNECTED",
-          seq: room.matchState.matchSequence,
-        },
-      );
-      if (result.ok) {
-        // Emit disconnect event after skip.
-        events.push({
-          type: "match.event",
-          roomId: room.roomId,
-          event: { kind: "disconnect", seat, reason: "DISCONNECTED" },
-        });
-        // Broadcast all events (skip + disconnect).
-        for (const ev of events) {
-          room.members.forEach((member) => {
-            member.send(
-              JSON.stringify({
-                v: "ludo-ws/1",
-                msgId: `autoskip-event-${Date.now()}`,
-                ts: Date.now(),
-                payload: ev,
-              }),
-            );
-          });
-        }
-      }
-    }
-    this.removeMember(room, uid);
-  }
-
-  private removeMember(room: RoomInternal, uid: string): void {
-    const m = room.members.get(uid);
-    if (!m) return;
-    if (m.disconnectTimerId) clearTimeout(m.disconnectTimerId);
-    room.members.delete(uid);
-    room.seatToUid.delete(m.seat);
-    if (room.members.size === 0) {
-      this.stopTimer(room);
-      this.rooms.delete(room.roomId);
-    }
-  }
-
-  private startTurnTimer(room: RoomInternal): void {
-    this.stopTimer(room);
-    const seat = room.matchState.turn.seat;
-    const uid = room.seatToUid.get(seat);
-    if (!uid) return;
-    room.timer.deadlineAt = Date.now() + room.timer.timeoutMs;
-    room.timer.autoPlayed = false;
-
-    // Grace timer: after graceMs, seat becomes auto-skip eligible.
-    room.timer.graceTimerId = setTimeout(() => {
-      // Grace elapsed; actual auto-play fires at timeoutMs.
-    }, room.timer.graceMs).unref?.();
-
-    // Timeout timer: auto-play.
-    room.timer.timerId = setTimeout(() => {
-      this.autoPlayTurn(room, seat);
-    }, room.timer.timeoutMs).unref?.();
-  }
-
-  private restartTurnTimer(room: RoomInternal): void {
-    this.startTurnTimer(room);
-  }
-
-  private stopTimer(room: RoomInternal): void {
-    if (room.timer.timerId) clearTimeout(room.timer.timerId);
-    if (room.timer.graceTimerId) clearTimeout(room.timer.graceTimerId);
-    room.timer.timerId = null;
-    room.timer.graceTimerId = null;
-    room.timer.deadlineAt = null;
-  }
-
-  /** Auto-play: server supplies a roll (dice) then auto-moves first legal token or skips. */
-  private autoPlayTurn(room: RoomInternal, seat: number): void {
-    if (room.timer.autoPlayed) return;
-    room.timer.autoPlayed = true;
-
-    const player = room.matchState.players.find((p) => p.seat === seat);
-    if (!player || player.forfeited) {
-      const { events } = this.skipTurn(room, seat, "NO_LEGAL_MOVE");
-      for (const ev of events) {
-        room.members.forEach((member) => {
-          member.send(
-            JSON.stringify({
-              v: "ludo-ws/1",
-              msgId: `autoplay-event-${Date.now()}`,
-              ts: Date.now(),
-              payload: ev,
-            }),
-          );
-        });
-      }
-      return;
-    }
-
-    const uid = room.seatToUid.get(seat);
-    if (!uid) return;
-
-    // Server supplies dice (Sprint 3 placeholder: deterministic by matchSequence).
-    if (room.matchState.turn.phase === "ROLL") {
-      const roll = (room.matchState.matchSequence % 6) + 1;
-      const result = this.applyAction(
-        room.roomId,
-        uid,
-        `autoplay_${Date.now()}`,
-        {
-          type: "ROLL",
-          seat,
-          roll,
-          seq: room.matchState.matchSequence,
-        },
-      );
-      if (result.result.ok && result.result.state) {
-        room.matchState = result.result.state;
-        if (room.matchState.turn.phase === "MOVE") {
-          setTimeout(() => this.autoMoveFirstLegal(room, seat), 500).unref?.();
-        }
-      }
-      return;
-    }
-
-    if (room.matchState.turn.phase === "MOVE") {
-      this.autoMoveFirstLegal(room, seat);
-    }
-  }
-
-  private autoMoveFirstLegal(room: RoomInternal, seat: number): void {
-    const roll = room.matchState.turn.roll;
-    if (roll === null) {
-      const { events } = this.skipTurn(room, seat, "NO_LEGAL_MOVE");
-      for (const ev of events) {
-        room.members.forEach((member) => {
-          member.send(
-            JSON.stringify({
-              v: "ludo-ws/1",
-              msgId: `autoplay-event-${Date.now()}`,
-              ts: Date.now(),
-              payload: ev,
-            }),
-          );
-        });
-      }
-      return;
-    }
-    const moves = legalMoves(room.matchState, seat, roll);
-    if (moves.length === 0) {
-      const { events } = this.skipTurn(room, seat, "NO_LEGAL_MOVE");
-      for (const ev of events) {
-        room.members.forEach((member) => {
-          member.send(
-            JSON.stringify({
-              v: "ludo-ws/1",
-              msgId: `autoplay-event-${Date.now()}`,
-              ts: Date.now(),
-              payload: ev,
-            }),
-          );
-        });
-      }
-      return;
-    }
-    const tokenId = moves[0]!; // canonical: first legal token id ascending (safe: length > 0 checked)
-    const uid = room.seatToUid.get(seat);
-    if (!uid) return;
-    const seq = room.matchState.matchSequence ?? 0;
-    this.applyAction(room.roomId, uid, `autoplay_${Date.now()}`, {
-      type: "MOVE",
-      seat,
-      tokenId,
-      seq,
-    });
-  }
-
-  /** Skip a player's turn, returning events for broadcast. */
-  private skipTurn(
-    room: RoomInternal,
-    seat: number,
-    reason: "TIMEOUT" | "DISCONNECTED" | "NO_LEGAL_MOVE",
-  ): {
-    result: {
-      ok: boolean;
-      error?: { code: string; message: string };
-      state?: MatchState;
-    };
-    events: MatchEvent[];
-  } {
-    const uid = room.seatToUid.get(seat);
-    if (!uid)
-      return {
-        result: { ok: false, error: { code: "not_in_room", message: "" } },
-        events: [],
-      };
-    return this.applyAction(room.roomId, uid, `autoskip_${Date.now()}`, {
-      type: "SKIP",
-      seat,
-      reason,
-      seq: room.matchState.matchSequence,
-    });
   }
 }
 

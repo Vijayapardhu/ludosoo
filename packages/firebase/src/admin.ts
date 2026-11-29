@@ -6,7 +6,7 @@
  */
 import { getApps, initializeApp, cert, type App } from "firebase-admin/app";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
-import { readFileSync } from "node:fs";
+import { getFirestore, type Firestore } from "firebase-admin/firestore";import { readFileSync } from "node:fs";
 
 export interface AdminAppConfig {
   readonly projectId?: string;
@@ -71,4 +71,9 @@ export async function verifyIdToken(
 /** Admin Auth handle (trusted server operations; not exposed to clients). */
 export function adminAuth(app: App = getAdminApp()) {
   return getAuth(app);
+}
+
+/** Admin Firestore handle (trusted server writes only). */
+export function getAdminFirestore(app: App = getAdminApp()): Firestore {
+  return getFirestore(app);
 }
