@@ -12,6 +12,7 @@
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
+      "kotlinVersion": "2.4.0",
       "package": "com.mvp.ludosoo",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
@@ -25,6 +26,10 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["@react-native-firebase/app", "@react-native-firebase/auth"]
+    "plugins": [
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      ["expo-build-properties", { "android": { "kotlinVersion": "2.4.0" } }]
+    ]
   }
 }
