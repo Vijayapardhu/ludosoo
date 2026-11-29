@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firebase native config (not secret-committed; download per-project; gitignored)
+google-services.json
+GoogleService-Info.plist
