@@ -1,0 +1,7 @@
+{
+  "name": "@ludo/web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {},
+  "note": "Optional Next.js + TS web client (approved plan). Empty scaffold — Sprint 4+. Not built."
+}

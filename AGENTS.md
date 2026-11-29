@@ -13,13 +13,13 @@ Monorepo (approved plan §3). Server-authoritative. **Firebase = identity + dura
 - `apps/mobile` (RN+Expo), `apps/web` (Next.js optional), `apps/admin`.
 - `firebase/` rules + indexes. `docs/` plan/architecture/decisions/rulesets/protocol/testing/runbooks.
 
-(Sprint 0.1: only docs; packages scaffolded Sprint 0.2.)
+(Sprint 0.2 scaffolded; no gameplay yet.)
 
 ## Current sprint & next task
-See `docs/plan/progress.md`. **Sprint 0.1 DONE** (gate met; tracked follow-ups in `docs/decisions/open-questions.md`). **Next: Sprint 0.2 scaffold** monorepo + tooling + trivial green test + CI + `.env.example`.
+See `docs/plan/progress.md`. **Sprint 0.1 DONE**; **Sprint 0.2 scaffold** monorepo + tooling + trivial green test + CI + `.env.example` (ADR-0009). **Next: Sprint 1.1** pure engine state + ruleset model (gameplay) — gate met. Tracked open in `docs/decisions/open-questions.md`.
 
 ## Development commands
-(Sprint 0.2 will add; verify before running.) Target: `npm install`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:emulators`, per-package equivalents. Currently only `srs.md`, `agileplan.md`, `docs/`, `.gitignore`, `AGENTS.md`, `README.md`.
+npm-workspaces monorepo. `npm install`, `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run format`, `npm run format:check`, `npm run test:emulators` (Sprint 2). `npm start -w @ludo/game-server` (prebuilds + `node dist/index.js`, `GET /health`). Mobile: `npm run typecheck -w @ludo/mobile`; `npm run web/start/android/ios -w @ludo/mobile`. Verify before running.
 
 ## Coding & testing conventions
 Strict TypeScript; no `any`; small pure functions; engine independent; protocol-versioned; immutable state transitions. Tests: legal/illegal moves, entry/dice, capture/safe, home/finish, extra-turns/3-sixes, every player count, deterministic replay; multiplayer integration; security; rules tests via emulator. TDD. Do not weaken tests to pass; fix root cause; report actual results; never claim success not observed.

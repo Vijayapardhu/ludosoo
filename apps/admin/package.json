@@ -1,0 +1,7 @@
+{
+  "name": "@ludo/admin",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {},
+  "note": "Optional restricted admin tools. Empty scaffold — not built."
+}

@@ -58,3 +58,35 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 8. **Risks/decisions needing approval:** flagged interpretations; retention; regions; hosting-free; truncation; framework; production deploy (explicit approval required).
 9. **Recommended next sprint:** **Sprint 0.2** scaffold monorepo + tooling + trivial green test + CI + .env.example + setup docs (no gameplay code yet).
 
+
+
+---
+
+## 2026-11-30 · Phase 0 · Sprint 0.2 — Repository and development environment
+
+- **Status:** `DONE` (gate: new dev can clone + run documented commands; CI written; honestly note CI not executed here; minimal app + server start verified locally; trivial green test).
+- **Goal:** reproducible workspace. 
+- **Summary:**
+  - **npm-workspaces monorepo** (`apps/*`,`services/*`,`packages/*`); `packageManager npm@11.11.1`; `package-lock.json` committed; Node >=22 (verified v26.12.1/npm11.11.1).
+  - **Strict TS** `tsconfig.base.json` (strict + noUncheckedIndexedAccess + exactOptional + noUnused + noImplicitOverride + NodeNext); per-package `rootDir/src`+`outDir/dist`; cross-package `@ludo/config` `main/types`→`dist`, `@ludo/config` built first.
+  - **ESLint 9 flat + `@typescript-eslint`**; **Prettier**; `.gitignore`; `.env.example`.
+  - **Packages scaffolds:** `@ludo/game-engine`, `@ludo/protocol`, `@ludo/config`, `@ludo/firebase`, `@ludo/ui`, `@ludo/game-server`, `@ludo/functions`, `@ludo/mobile`, `@ludo/web`, `@ludo/admin`. Engine = scaffold only (no gameplay; Sprint 1).
+  - **`@ludo/config` env validation** `parseServerEnv` (+`EnvValidationError`, `envInt`); no secrets.
+  - **Minimal `@ludo/game-server`:** Node `node:http` `GET /health` + 404; `startServer`; `prestart` build + `node dist/index.js`. **Sprint 3 adds WS/auth/rooms.**
+  - **Mobile:** `npx create-expo-app` blank-typescript **SDK 58 / RN 0.88.1 / TS 6.0.3 / react 19.3**; typecheck; `expo install react-dom react-native-web`; **`expo export --platform web` → web bundle**.
+  - **Firebase skeleton:** deny-by-default `firestore.rules`, `database.rules.json`, `firestore.indexes.json`, `firebase.json` emulators; **not wired; not tested**.
+  - **CI** `.github/workflows/ci.yml`: `npm ci`→lint→typecheck→test→build→format. **Not executed** (no GH runner); honestly recorded.
+  - **Docs:** ADR-0009; `docs/architecture/overview.md`; `docs/testing/strategy.md`; `CHANGELOG.md`; `AGENTS.md`; `README.md`; `.env.example`.
+- **Files/packages changed:** root configs; `packages/*`; `services/*`; `apps/mobile` (Expo generated + edits; nested `.gitignore`/`AGENTS.md`/`LICENSE`; `.claude` removed); `apps/web`,`apps/admin`; `firebase/*`; `.github/workflows/ci.yml`; `package.json`,`package-lock.json`; `node_modules` + `dist` + `dist-web` **not committed**.
+- **Verification (exact commands run, results observed):**
+  - `npm ping` → PONG; `npm install` → ok (one **ECONNRESET** then retry ok); `npx create-expo-app@latest apps/mobile --template blank-typescript --no-install`; `npx expo install react-dom react-native-web`.
+  - `npm run build` → ok; `npm run typecheck` → ok; `npm run lint` → ok; `npm test` → **9/9 passing** (game-server1, config3, firebase1, engine2, protocol1); `npm run format` + `npm run format:check` → clean; combined `npm run build && typecheck && lint && test && format:check` → green.
+  - `npm start -w @ludo/game-server` → `game-server listening`, **GET /health → 200** `status:ok, service:ludo-game-server`; `node dist/index.js`. 
+  - `npx expo export --platform web` → **Web Bundled, 177 modules, Exported dist-web**. `npm run typecheck -w @ludo/mobile` → ok.
+  - **Failures recorded (not hidden):** TS6059 rootDir + `types` placement (fixed); `@ludo/config` build-order TS2307 (fixed `@ludo/config` first); ESLint core can't parse TS (added `@typescript-eslint`); `node src/index.ts` ERR_MODULE_NOT_FOUND `.js`→`.ts` (fixed start=`node dist/index.js`); Prettier check on 24→5 files (`npm run format`); `npm -ws`→`--workspaces`; ERESOLVE react-dom peer (`npx expo install`); `websearch` 402 earlier; **`npm audit` 9 vulnerabilities reported (not auto-fixed; no `audit fix --force`)**. A trivial manual `/health` eval initially double-`listen`ed (my harness bug; server fine).
+  - **Not run:** CI on GitHub; Firebase emulator + rules tests; multi-client; on-device Android/iOS; Metro `expo start`; `npm ci` clean reinstall; `npm audit fix`; production deploy.
+- **Manual verification:** read generated Expo + configs; verified `/health` + web bundle outputs; inspected staged tree; no secrets. 
+- **Documentation updated:** ADR-0009 + index; architecture; testing; CHANGELOG; AGENTS; README; `.env.example`; `.gitignore`; progress.
+- **Known limitations / follow-up:** see Sprint 0.2 notes; no gameplay; no WS; no Firebase; CI unverified; audit; **retention/account-deletion (Sprint 2); free hosting (Sprint 3); framework (Sprint 3); final SLOs; prod approval**.
+- **Commit/PR:** branch `sprint-0.2-scaffold`; commits pending.
+

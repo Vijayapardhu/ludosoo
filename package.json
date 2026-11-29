@@ -1,0 +1,31 @@
+{
+  "name": "ludo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Multiplayer Ludo — classic + extended. Monorepo (Sprint 0.2 scaffold; no gameplay yet).",
+  "packageManager": "npm@11.11.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "pretypecheck": "npm run build",
+    "pretest": "npm run build",
+    "lint": "npm run --workspaces --if-present lint",
+    "typecheck": "npm run --workspaces --if-present typecheck",
+    "test": "npm run --workspaces --if-present test",
+    "build": "npm run build -w @ludo/config && npm run --workspaces --if-present build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "prettier": "^3.3.3"
+  }
+}

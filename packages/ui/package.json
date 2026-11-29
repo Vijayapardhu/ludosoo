@@ -1,0 +1,14 @@
+{
+  "name": "@ludo/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "eslint": "^9.15.0"
+  }
+}
