@@ -16,7 +16,7 @@ Monorepo (approved plan §3). Server-authoritative. **Firebase = identity + dura
 (Sprint 0.1: only docs; packages scaffolded Sprint 0.2.)
 
 ## Current sprint & next task
-See `docs/plan/progress.md`. **Sprint 0.1 IN PROGRESS**; blocked items in `docs/decisions/open-questions.md`. Next: close Sprint 0.1 after owner approvals (extended geometry ADR-0002, placement ADR-0005, etc.), then **Sprint 0.2 scaffold**.
+See `docs/plan/progress.md`. **Sprint 0.1 DONE** (gate met; tracked follow-ups in `docs/decisions/open-questions.md`). **Next: Sprint 0.2 scaffold** monorepo + tooling + trivial green test + CI + `.env.example`.
 
 ## Development commands
 (Sprint 0.2 will add; verify before running.) Target: `npm install`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:emulators`, per-package equivalents. Currently only `srs.md`, `agileplan.md`, `docs/`, `.gitignore`, `AGENTS.md`, `README.md`.
