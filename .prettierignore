@@ -6,3 +6,7 @@ srs.md
 agileplan.md
 google-services.json
 GoogleService-Info.plist
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/.expo/
+dist/

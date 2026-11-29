@@ -95,12 +95,17 @@ export function AuthProvider({
             ? { webClientId, offlineAccess: true }
             : { offlineAccess: true },
         );
-        await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+        await GoogleSignin.hasPlayServices({
+          showPlayServicesUpdateDialog: true,
+        });
         const resp = await GoogleSignin.signIn();
         if (resp.type !== "success") return; // cancelled
         const idToken = resp.data.idToken;
         if (!idToken) throw new Error("Google sign-in returned no idToken");
-        await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+        await signInWithCredential(
+          auth,
+          GoogleAuthProvider.credential(idToken),
+        );
       },
       signInGuest: async () => {
         await signInAnonymously(auth);

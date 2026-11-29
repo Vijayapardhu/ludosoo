@@ -1,10 +1,64 @@
 rules_version = '2';
-// Deny-by-default. Server (Admin SDK) bypasses rules but must validate app logic.
-// Sprint 2.2 adds explicit per-collection rules + emulator tests.
+// Sprint 2.2 — deny-by-default + minimal explicit grants. Server (Admin SDK) bypasses but must validate app logic.
+// Clients can NEVER write authoritative match state / results / snapshots. No secrets. SRS §10.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return request.auth.uid == uid; }
+    function isPublicSafe() { return request.auth != null; }
+
+    // --- users/{uid}: own read/write; public profile fields only in this doc; no other user's private data.
+    match /users/{uid} {
+      allow read: if signedIn() && isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.accountStatus == 'ACTIVE'
+        && request.resource.data.keys().hasOnly(['uid','displayName','avatarId','createdAt','lastSeenAt','accountStatus','schemaVersion']);
+      // owner may update only public/profile fields; cannot change uid/status; no server-only fields.
+      allow update: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','avatarId','lastSeenAt']);
+      allow delete: if false; // account deletion via trusted server (retention/account-deletion policy TBD; ADR)
     }
+
+    // --- friendRequests/{id}: participants only; creation minimal; status changes via trusted server.
+    match /friendRequests/{requestId} {
+      allow read: if signedIn() && (request.auth.uid == resource.data.senderUid || request.auth.uid == resource.data.receiverUid);
+      allow create: if signedIn()
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderUid != request.resource.data.receiverUid
+        && request.resource.data.status == 'PENDING';
+      allow update, delete: if false; // accept/reject/remove via trusted server
+    }
+
+    // --- friendships/{id}: participants read; writes via trusted server.
+    match /friendships/{relationshipId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participantUids;
+      allow write: if false;
+    }
+
+    // --- rooms/{roomId}: members read; all writes via trusted server (room lifecycle; private auth). No secret credentials in doc.
+    match /rooms/{roomId} {
+      allow read: if signedIn() && (request.auth.uid == resource.data.hostUid || request.auth.uid in resource.data.memberUids);
+      allow write: if false;
+    }
+
+    // --- matches + results + snapshots: members read; NO client write. Server-authoritative. FR results durable.
+    match /matches/{matchId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participantUids;
+      allow write: if false;
+    }
+    match /matchResults/{matchId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participantUids;
+      allow write: if false; // idempotent trusted server writes only; no duplicate result processing client-side
+    }
+    match /matchSnapshots/{matchId}/snapshots/{snapshotId} {
+      allow read: if false; // authoritative recovery records; server-only
+      allow write: if false;
+    }
+
+    // --- everything else: deny.
+    match /{document=**} { allow read, write: if false; }
   }
 }
