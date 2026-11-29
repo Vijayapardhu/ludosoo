@@ -113,3 +113,22 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 - **Known limitations / follow-up:** no movement/capture/extra-turn application/finish/win (1.2/1.3); no action validation application; no replay harness; initial turn-order shuffle Sprint 3. 
 - **Commit/PR:** branch `sprint-1.1-engine-state`; commit pending. 
 
+
+
+---
+
+## 2026-11-30 · Phase 1 · Sprint 1.2 — Dice, turns, and legal moves
+
+- **Status:** `DONE` (gate: classic-mode movement + turn rules tested; engine generates no randomness). Partial vs plan wording noted below; capture/safe/win = Sprint 1.3.
+- **Objective:** server-provided dice input; legal token selection; token entry + movement; turn progression; extra-turn + timeout hooks; illegal-action rejection. **Depends on Sprint 1.1.**
+- **Implementation:** `packages/game-engine/src/actions.ts` (+tests):
+  - `applyRoll(state, RollAction)` — server-provided `roll`; validate phase ROLL + seat + active + `seq` stale + integer 1..6; consecutive-sixes tracking; **3rd consecutive six in a turn → no move + end turn**; no-legal-move → turn passes (no extra turn); else phase→MOVE. matchSequence++.
+  - `applyMove(state, MoveAction)` — phase MOVE + seat + roll present + `isLegalMove`; entry (progress -1→0 on rolled 6, no advance); shared + home + exact-finish movement; `seq`; **extra turn on rolled six** (same seat, preserve consecutive); else `endTurn`. matchSequence++.
+  - `applySkip(state, SkipAction)` — **timeout/disconnect hook** (reason TIMEOUT/DISCONNECTED/NO_LEGAL_MOVE); `endTurn`; **auto-play + skip policy application = Sprint 1.3/3**.
+  - `isLegalMove` / `legalMoves` (canonical token-id order) — entry on 6; not finished; exact finish/no overshoot. **Occupancy + safe-square + capture enforcement NOT in 1.2 (Sprint 1.3).**
+  - `tokenTrackSquare`; `endTurn` next non-forfeited seat; consecutive reset; `EngineAction`.
+- **Ordering reconciliation (honest, no silent plan change):** approved plan Sprint 1.2 = movement + turns; Sprint 1.3 = capture/safe/finish. I implement home-column + exact-finish *movement* in 1.2 (natural part of progress model) while **capture + safe + win remain 1.3**, and I do **not** claim full classic until 1.3. `applySkip` is a hook, not timer.
+- **Consecutive-sixes bug caught + fixed by test (not weakened):** `consecutive` initially `state.turn.consecutiveSixes + (isSix?1:0)`; test "consecutive resets on non-six" failed (`1` vs `0`); corrected to `isSix ? +1 : 0`. 
+- **Verification (actual):** `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run format`, `npm run format:check`. **Engine 32/32**; **full 38/38**; clean. Two honest fixes observed: `TS6133` unused `ruleset`; `prefer-const`. **No Firebase/multi-client/on-device.**
+- **Commit/PR:** branch `sprint-1.2-dice-turns-legal-moves`; commit pending. 
+
