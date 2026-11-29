@@ -13,6 +13,7 @@ export function AuthScreen(): React.JSX.Element {
     isGuest,
     signInEmail,
     signUpEmail,
+    signInGoogle,
     signInGuest,
     linkGuestWithEmail,
     signOut,
@@ -61,6 +62,10 @@ export function AuthScreen(): React.JSX.Element {
       <Button
         title="Sign up"
         onPress={() => void wrap(() => signUpEmail(email, password))}
+      />
+      <Button
+        title="Continue with Google"
+        onPress={() => void wrap(() => signInGoogle())}
       />
       <Button
         title="Continue as guest"

@@ -29,7 +29,15 @@
     "plugins": [
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
-      ["expo-build-properties", { "android": { "kotlinVersion": "2.4.0" } }]
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "2.4.0"
+          }
+        }
+      ],
+      "@react-native-google-signin/google-signin"
     ]
   }
 }

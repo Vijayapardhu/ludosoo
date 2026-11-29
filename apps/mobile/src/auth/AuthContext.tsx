@@ -24,6 +24,7 @@ import {
   GoogleAuthProvider,
   type User,
 } from "@react-native-firebase/auth";
+import { GoogleSignin } from "@react-native-google-signin/google-signin";
 
 export interface AuthState {
   readonly initializing: boolean;
@@ -35,8 +36,9 @@ export interface AuthActions {
   getIdToken: () => Promise<string | null>;
   signInEmail: (email: string, password: string) => Promise<void>;
   signUpEmail: (email: string, password: string) => Promise<void>;
-  /** Provide a Google ID token obtained via expo-auth-session / @react-native-google-signin; then RN Firebase signs in. */
+  /** "Continue with Google": @react-native-google-signin -> Google ID token -> Firebase GoogleAuthProvider. */
   signInGoogleCredential: (idToken: string) => Promise<void>;
+  signInGoogle: () => Promise<void>;
   signInGuest: () => Promise<void>; // anonymous; requires Anonymous provider enabled
   linkGuestWithEmail: (email: string, password: string) => Promise<void>; // guest -> permanent, SAME uid
   signOut: () => Promise<void>;
@@ -85,6 +87,20 @@ export function AuthProvider({
           auth,
           GoogleAuthProvider.credential(idToken),
         );
+      },
+      signInGoogle: async () => {
+        const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+        GoogleSignin.configure(
+          webClientId
+            ? { webClientId, offlineAccess: true }
+            : { offlineAccess: true },
+        );
+        await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+        const resp = await GoogleSignin.signIn();
+        if (resp.type !== "success") return; // cancelled
+        const idToken = resp.data.idToken;
+        if (!idToken) throw new Error("Google sign-in returned no idToken");
+        await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
       },
       signInGuest: async () => {
         await signInAnonymously(auth);
