@@ -7,6 +7,7 @@ import React, { useState, useEffect } from "react";
 import { View, Text, TextInput, Button, StyleSheet } from "react-native";
 import { useAuth } from "../auth/AuthContext";
 import { GameSession } from "../ws/GameSession";
+import { GameScreen } from "./GameScreen";
 
 export function HomeScreen(): React.JSX.Element {
   const { user, isGuest, signOut } = useAuth();
@@ -66,20 +67,7 @@ export function HomeScreen(): React.JSX.Element {
       {status ? <Text style={styles.error}>{status}</Text> : null}
 
       {inRoom ? (
-        <View style={styles.lobby}>
-          <Text style={styles.lobbyTitle}>Room: {GameSession.getRoomId()}</Text>
-          <Text style={styles.subtitle}>Players:</Text>
-          {roomPlayers.map((p) => (
-            <Text key={p.seat} style={styles.playerRow}>
-              Seat {p.seat}: {p.uid}
-              {p.forfeited ? " (left)" : ""}
-            </Text>
-          ))}
-          <Button
-            title="Leave Room"
-            onPress={() => void wrap(async () => GameSession.leaveRoom())}
-          />
-        </View>
+        <GameScreen />
       ) : (
         <>
           <View style={styles.row}>

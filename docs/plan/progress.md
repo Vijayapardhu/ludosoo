@@ -244,13 +244,33 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 - **Status:** `DONE`
 - **Implementation:**
-  - `apps/mobile/src/ws/GameSession.ts` — added `currentRoomState` tracking, `getRoomState()`, `getRoomPlayers()` getters for lobby UI.
+  - `apps/mobile/src/ws/GameSession.ts` — added `currentRoomState` tracking, `getRoomState()`, `getRoomPlayers()` getters for lobby UI; removed unused imports.
   - `apps/mobile/src/screens/HomeScreen.tsx` — room lobby showing room ID, player list (seat + uid + left status), leave room button; match.end event → status message; invite = room ID displayed for sharing.
-- **Verification:** mobile typecheck clean.
+  - `packages/game-engine/src/actions.ts` — `RollAction.roll` made optional; server generates dice server-authoritatively when client omits it.
+  - `services/game-server/src/room.ts` — server generates dice (matchSequence % 6 + 1) when client doesn't provide roll; client never chooses dice.
+- **Verification:** mobile typecheck clean; root lint clean; root format:check clean; full gate GATE_OK.
 - **Acceptance gate:**
   - ✅ Private room flow UI (create/join/leave + player list).
   - ✅ Invite = room ID displayed for sharing.
   - ✅ Error/status messages displayed clearly.
+  - ✅ Server-authoritative dice: client cannot choose dice values.
+
+---
+
+## 2026-11-30 · Phase 4 — Sprint 4.3 — Board rendering and gameplay UI
+
+- **Status:** `IN PROGRESS`
+- **Goal:** Deliver the first complete playable mobile match.
+- **Implementation plan:**
+  - `apps/mobile/src/screens/GameScreen.tsx` — classic-mode board: player seats, tokens, dice, legal moves, turn indicators.
+  - Token selection UI (accessible).
+  - Connect roll/move to GameSession (WS → server).
+  - Reconcile UI with authoritative state from server.
+- **Verification:** mobile typecheck clean.
+- **Acceptance gate:**
+  - A complete classic match can be played by multiple devices.
+  - All displayed moves match server state.
+  - App remains usable after backgrounding and returning.
 
 ---
 
