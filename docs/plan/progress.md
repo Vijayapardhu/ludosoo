@@ -274,15 +274,33 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ## 2026-11-30 · Phase 5 — Sprint 5.2 — Disconnect and timeout policies
 
-- **Status:** `IN PROGRESS`
-- **Goal:** Handle players who do not return gracefully.
-- **Implementation plan:**
-  - Broadcast disconnect/timeout status to other players via match.event.
-  - Host disconnect does NOT grant game authority (server already authoritative).
-  - All-player disconnect + empty-room cleanup (already handled).
-  - Tests: disconnect → auto-skip after grace; empty room removed.
+- **Status:** `DONE`
+- **Implementation:**
+  - `services/game-server/src/room.ts` — `RoomMember.connected` + `disconnectTimerId` fields; `markDisconnected(uid)` starts grace timer (reconnectGraceMs=60s) → auto-skip + remove; `autoSkipAndRemove(roomId, uid)` skips disconnected player's turn then removes them; emits `disconnect` match events; broadcasts skip/disconnect events to all room members.
+  - `services/game-server/src/server.ts` — WS `close` handler calls `markDisconnected` instead of immediate leave (grace period allows reconnect).
+  - `services/game-server/src/protocol.ts` — `disconnect` + `reconnect` match event kinds added.
+  - `services/game-server/src/integration.test.ts` — 3 reconnect + 3 disconnect/timeout unit tests: auto-skip + disconnect event, reconnect restores member+snapshot, all-player disconnect removes empty room.
+- **Verification:** typecheck clean; lint clean; format clean; 10/10 integration tests pass; full gate GATE_OK.
 - **Acceptance gate:**
   - Match behavior remains deterministic and consistent when players disconnect.
+  - Auto-skip fires after grace period if player doesn't reconnect.
+  - Reconnected player receives authoritative snapshot + current sequence number.
+  - Empty room removed when all players disconnect.
+
+---
+
+## 2026-11-30 · Phase 5 — Sprint 5.3 — Network optimization
+
+- **Status:** `DONE`
+- **Implementation:**
+  - `services/game-server/src/server.ts` — Message size measurement (`msgSizeStats` tracked per message type, exposed via `GET /health`). `safeSend` records outgoing message size per type.
+  - `services/game-server/src/server.ts` — Removed redundant full `matchState` broadcast on every `player.action`. `action.result` now sends only `ok/error` (no full state). Clients reconstruct state from incremental `match.event` deltas. Full `room.state` snapshot sent only on create/join/reconnect.
+  - `apps/mobile/src/ws/WsClient.ts` — Client-side stale-state detection: tracks `lastMessageTime`, exposes `isStale()` and `onStaleStateChange()` callback with 10s threshold. Connection close/error updates stale state.
+- **Verification:** typecheck clean; lint clean; format clean; 10/10 integration tests pass; full gate GATE_OK.
+- **Acceptance gate:**
+  - Message size stats available via `GET /health` for network profiling.
+  - Reduced message size on every gameplay action (no redundant full state).
+  - Client detects and reports stale connection state.
 
 ---
 

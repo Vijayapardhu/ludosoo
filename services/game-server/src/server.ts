@@ -33,6 +33,15 @@ import type {
 const roomManager = new RoomManager();
 const conns = new Map<WebSocket, AuthedConn>();
 
+/** Message size measurements for network optimization (Sprint 5.3). */
+const msgSizeStats = new Map<string, { count: number; totalBytes: number }>();
+function recordMsgSize(type: string, bytes: number): void {
+  const s = msgSizeStats.get(type) ?? { count: 0, totalBytes: 0 };
+  s.count += 1;
+  s.totalBytes += bytes;
+  msgSizeStats.set(type, s);
+}
+
 /** Authenticated client connection. */
 interface AuthedConn {
   readonly ws: WebSocket;
@@ -55,6 +64,12 @@ export function buildServer(env: ServerEnv = parseServerEnv()): Server {
           status: "ok",
           service: "ludo-game-server",
           nodeEnv: env.nodeEnv,
+          msgSizeStats: Array.from(msgSizeStats.entries()).map(([k, v]) => ({
+            type: k,
+            count: v.count,
+            avgBytes: Math.round(v.totalBytes / v.count),
+            totalBytes: v.totalBytes,
+          })),
         }),
       );
       return;
@@ -70,6 +85,7 @@ export function buildServer(env: ServerEnv = parseServerEnv()): Server {
 
     ws.on("message", async (raw: Buffer) => {
       const text = raw.toString("utf8");
+      recordMsgSize("client_message", text.length);
       let envelope: EnvelopeResult;
       try {
         const parsed = JSON.parse(text);
@@ -308,22 +324,27 @@ function handlePlayerAction(
     msgId,
     action.action,
   );
+  // Send compact action.result (ok/error only, no full state — client reconstructs
+  // from match.event deltas). This reduces message size on every action.
   safeSend(
     conn.ws,
     JSON.stringify(
-      envelope({ type: "action.result", msgId, ...result }, msgId),
+      envelope(
+        {
+          type: "action.result",
+          msgId,
+          ok: result.ok,
+          ...(result.error ? { error: result.error } : {}),
+        },
+        msgId,
+      ),
     ),
   );
+  // Broadcast match events to all room members (each contains incremental delta).
   for (const ev of events) {
     broadcastRoom(conn, action.roomId, ev);
   }
-  if (result.ok && result.state) {
-    broadcastRoom(conn, action.roomId, {
-      type: "room.state",
-      roomId: action.roomId,
-      state: result.state,
-    });
-  }
+  // No full room.state broadcast on every action — only on create/join/reconnect.
 }
 
 function handleHeartbeat(
@@ -392,6 +413,14 @@ function safeSend(ws: WebSocket, data: string): void {
   if (ws.readyState === WebSocket.OPEN) {
     try {
       ws.send(data);
+      // Track outgoing message size per type (Sprint 5.3 network optimization).
+      try {
+        const parsed = JSON.parse(data);
+        const pType = parsed.payload?.type ?? "unknown";
+        recordMsgSize(`server:${pType}`, data.length);
+      } catch {
+        // ignore parse errors in tracking
+      }
     } catch {
       // send failure isolated; never blocks.
     }
