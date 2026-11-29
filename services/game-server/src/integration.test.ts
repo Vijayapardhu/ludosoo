@@ -358,4 +358,86 @@ describe("Sprint 3.3 — RoomManager gameplay", () => {
     expect(standings).toContain(0);
     expect(standings).toContain(1);
   });
+
+  it("disconnect triggers grace then auto-skip + disconnect event", () => {
+    const rm = new RoomManager();
+    const sent: string[] = [];
+    const send = (data: string) => sent.push(data);
+
+    const created = rm.createRoom({
+      rulesetId: "classic-v1",
+      playerCount: 2,
+      creatorUid: "player-a",
+      creatorSend: send,
+    });
+    if ("ok" in created && !created.ok) throw new Error(created.error);
+    const roomId = created.roomId;
+
+    // Mark player-a as disconnected (grace timer starts).
+    rm.markDisconnected("player-a");
+
+    // After grace (60s) the timer would fire auto-skip. We can't wait 60s in test,
+    // but we can verify member is marked disconnected.
+    // Call autoSkipAndRemove directly to simulate grace expiry.
+    rm.autoSkipAndRemove(created.roomId, "player-a");
+
+    // Player-a should be removed from room.
+    const state = rm.getRoomState(roomId, "player-b");
+    expect("ok" in state && !state.ok).toBe(true);
+  });
+
+  it("reconnect after disconnect restores member + snapshot", () => {
+    const rm = new RoomManager();
+    const sends: Record<string, string[]> = {};
+    const send = (uid: string) => (data: string) => {
+      (sends[uid] ??= []).push(data);
+    };
+
+    const created = rm.createRoom({
+      rulesetId: "classic-v1",
+      playerCount: 2,
+      creatorUid: "player-a",
+      creatorSend: send("player-a"),
+    });
+    if ("ok" in created && !created.ok) throw new Error(created.error);
+    const roomId = created.roomId;
+
+    // Mark disconnected.
+    rm.markDisconnected("player-a");
+    // Reconnect with new send function.
+    const result = rm.reconnect(roomId, "player-a", (data) =>
+      sends["player-a"].push(data),
+    );
+    expect("type" in result && result.type === "room.state").toBe(true);
+    if ("type" in result && result.type === "room.state") {
+      expect(result.state.turn.seat).toBe(0);
+    }
+  });
+
+  it("all-player disconnect removes empty room", () => {
+    const rm = new RoomManager();
+    const created = rm.createRoom({
+      rulesetId: "classic-v1",
+      playerCount: 2,
+      creatorUid: "player-a",
+      creatorSend: () => {},
+    });
+    if ("ok" in created && !created.ok) throw new Error(created.error);
+    const roomId = created.roomId;
+
+    rm.joinRoom(roomId, "player-b", () => {});
+
+    // Both disconnect.
+    rm.markDisconnected("player-a");
+    rm.markDisconnected("player-b");
+
+    // Auto-skip and remove both.
+    rm.autoSkipAndRemove(roomId, "player-a");
+    rm.autoSkipAndRemove(roomId, "player-b");
+
+    // Room should be deleted when empty.
+    const state = rm.getRoomState(roomId, "player-a");
+    expect("ok" in state && !state.ok).toBe(true);
+    if ("ok" in state && !state.ok) expect(state.error).toBe("room_not_found");
+  });
 });

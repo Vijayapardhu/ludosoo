@@ -272,20 +272,17 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ---
 
-## 2026-11-30 · Phase 5 — Sprint 5.1 — Reconnection protocol
+## 2026-11-30 · Phase 5 — Sprint 5.2 — Disconnect and timeout policies
 
-- **Status:** `DONE`
-- **Goal:** Recover a player session after temporary network loss.
-- **Implementation:**
-  - `services/game-server/src/room.ts` — `RoomMember.connected` + `disconnectTimerId` fields; `markDisconnected(uid)` starts grace timer (reconnectGraceMs=60s) → auto-skip + remove; `reconnect(roomId, uid, send)` clears timer, marks connected, updates send function, returns authoritative snapshot + sequence number; `autoSkipAndRemove` skips disconnected player's turn then removes them.
-  - `services/game-server/src/server.ts` — WS `close` handler calls `markDisconnected` instead of immediate leave; `client.reconnect` message handler verifies Firebase ID token, calls `roomManager.reconnect`, re-sends `server.reconnect` with snapshot + sequence number.
-  - `services/game-server/src/protocol.ts` — `ClientReconnect` + `ServerReconnect` message types added to wire protocol.
-  - `services/game-server/src/integration.test.ts` — 3 reconnect unit tests: reconnect returns snapshot+seq, rejects unknown room, rejects unknown uid.
-- **Verification:** typecheck clean; lint clean; 7/7 integration tests pass.
+- **Status:** `IN PROGRESS`
+- **Goal:** Handle players who do not return gracefully.
+- **Implementation plan:**
+  - Broadcast disconnect/timeout status to other players via match.event.
+  - Host disconnect does NOT grant game authority (server already authoritative).
+  - All-player disconnect + empty-room cleanup (already handled).
+  - Tests: disconnect → auto-skip after grace; empty room removed.
 - **Acceptance gate:**
-  - A player can disconnect and reconnect during a match without duplicating moves or corrupting state (msgId dedup + sequence check prevent replays).
-  - Auto-skip fires after grace period if player doesn't reconnect.
-  - Reconnected player receives authoritative snapshot + current sequence number.
+  - Match behavior remains deterministic and consistent when players disconnect.
 
 ---
 

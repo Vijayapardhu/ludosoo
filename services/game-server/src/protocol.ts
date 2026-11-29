@@ -144,7 +144,16 @@ export interface MatchEvent {
         readonly seat: number;
         readonly placement: number;
       }
-    | { readonly kind: "match.end"; readonly standings: readonly number[] };
+    | { readonly kind: "match.end"; readonly standings: readonly number[] }
+    | {
+        readonly kind: "disconnect";
+        readonly seat: number;
+        readonly reason: "TIMEOUT" | "DISCONNECTED";
+      }
+    | {
+        readonly kind: "reconnect";
+        readonly seat: number;
+      };
 }
 
 export interface Heartbeat {

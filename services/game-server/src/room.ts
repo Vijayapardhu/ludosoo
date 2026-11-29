@@ -358,18 +358,51 @@ export class RoomManager {
       m.connected = false;
       m.lastSeenAt = Date.now();
       m.disconnectTimerId = setTimeout(() => {
-        this.autoSkipAndRemove(room, uid);
+        this.autoSkipAndRemove(room.roomId, uid);
       }, room.timer.graceMs).unref?.();
       return;
     }
   }
 
   /** Auto-skip the disconnected member's turn then remove them. */
-  private autoSkipAndRemove(room: RoomInternal, uid: string): void {
+  autoSkipAndRemove(roomId: string, uid: string): void {
+    const room = this.rooms.get(roomId);
+    if (!room) return;
     const m = room.members.get(uid);
     const seat = m?.seat;
     if (seat !== undefined && room.matchState.turn.seat === seat) {
-      this.skipTurn(room, seat, "DISCONNECTED");
+      const { result, events } = this.applyAction(
+        room.roomId,
+        uid,
+        `autoskip_${Date.now()}`,
+        {
+          type: "SKIP",
+          seat,
+          reason: "DISCONNECTED",
+          seq: room.matchState.matchSequence,
+        },
+      );
+      if (result.ok) {
+        // Emit disconnect event after skip.
+        events.push({
+          type: "match.event",
+          roomId: room.roomId,
+          event: { kind: "disconnect", seat, reason: "DISCONNECTED" },
+        });
+        // Broadcast all events (skip + disconnect).
+        for (const ev of events) {
+          room.members.forEach((member) => {
+            member.send(
+              JSON.stringify({
+                v: "ludo-ws/1",
+                msgId: `autoskip-event-${Date.now()}`,
+                ts: Date.now(),
+                payload: ev,
+              }),
+            );
+          });
+        }
+      }
     }
     this.removeMember(room, uid);
   }
@@ -424,7 +457,19 @@ export class RoomManager {
 
     const player = room.matchState.players.find((p) => p.seat === seat);
     if (!player || player.forfeited) {
-      this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      const { events } = this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      for (const ev of events) {
+        room.members.forEach((member) => {
+          member.send(
+            JSON.stringify({
+              v: "ludo-ws/1",
+              msgId: `autoplay-event-${Date.now()}`,
+              ts: Date.now(),
+              payload: ev,
+            }),
+          );
+        });
+      }
       return;
     }
 
@@ -462,12 +507,36 @@ export class RoomManager {
   private autoMoveFirstLegal(room: RoomInternal, seat: number): void {
     const roll = room.matchState.turn.roll;
     if (roll === null) {
-      this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      const { events } = this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      for (const ev of events) {
+        room.members.forEach((member) => {
+          member.send(
+            JSON.stringify({
+              v: "ludo-ws/1",
+              msgId: `autoplay-event-${Date.now()}`,
+              ts: Date.now(),
+              payload: ev,
+            }),
+          );
+        });
+      }
       return;
     }
     const moves = legalMoves(room.matchState, seat, roll);
     if (moves.length === 0) {
-      this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      const { events } = this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      for (const ev of events) {
+        room.members.forEach((member) => {
+          member.send(
+            JSON.stringify({
+              v: "ludo-ws/1",
+              msgId: `autoplay-event-${Date.now()}`,
+              ts: Date.now(),
+              payload: ev,
+            }),
+          );
+        });
+      }
       return;
     }
     const tokenId = moves[0]!; // canonical: first legal token id ascending (safe: length > 0 checked)
@@ -482,14 +551,26 @@ export class RoomManager {
     });
   }
 
+  /** Skip a player's turn, returning events for broadcast. */
   private skipTurn(
     room: RoomInternal,
     seat: number,
     reason: "TIMEOUT" | "DISCONNECTED" | "NO_LEGAL_MOVE",
-  ): void {
+  ): {
+    result: {
+      ok: boolean;
+      error?: { code: string; message: string };
+      state?: MatchState;
+    };
+    events: MatchEvent[];
+  } {
     const uid = room.seatToUid.get(seat);
-    if (!uid) return;
-    this.applyAction(room.roomId, uid, `autoskip_${Date.now()}`, {
+    if (!uid)
+      return {
+        result: { ok: false, error: { code: "not_in_room", message: "" } },
+        events: [],
+      };
+    return this.applyAction(room.roomId, uid, `autoskip_${Date.now()}`, {
       type: "SKIP",
       seat,
       reason,
