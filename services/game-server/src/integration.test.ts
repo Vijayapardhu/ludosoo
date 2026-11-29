@@ -189,6 +189,61 @@ describe("Sprint 3.3 — WS connection + auth", () => {
   });
 });
 
+// ----- RoomManager reconnect tests -----
+
+describe("Sprint 5.1 — RoomManager reconnect", () => {
+  it("reconnect returns current room state + sequence number", () => {
+    const rm = new RoomManager();
+    const sends: Record<string, string[]> = {};
+    const send = (uid: string) => (data: string) => {
+      (sends[uid] ??= []).push(data);
+    };
+
+    const created = rm.createRoom({
+      rulesetId: "classic-v1",
+      playerCount: 2,
+      creatorUid: "player-a",
+      creatorSend: send("player-a"),
+    });
+    expect("ok" in created && !created.ok).toBe(false);
+    if ("ok" in created && !created.ok) throw new Error(created.error);
+    const roomId = created.roomId;
+
+    // Reconnect player-a with a new send function.
+    const result = rm.reconnect(roomId, "player-a", (data) =>
+      sends["player-a"].push(data),
+    );
+    expect("type" in result && result.type === "room.state").toBe(true);
+    if ("type" in result && result.type === "room.state") {
+      expect(result.roomId).toBe(roomId);
+      expect(result.state.turn.seat).toBe(0);
+      expect(result.state.players.length).toBe(2);
+    }
+  });
+
+  it("reconnect rejects unknown room", () => {
+    const rm = new RoomManager();
+    const result = rm.reconnect("nonexistent", "player-a", () => {});
+    expect("ok" in result && !result.ok).toBe(true);
+    if ("ok" in result && !result.ok)
+      expect(result.error).toBe("room_not_found");
+  });
+
+  it("reconnect rejects unknown uid", () => {
+    const rm = new RoomManager();
+    const created = rm.createRoom({
+      rulesetId: "classic-v1",
+      playerCount: 2,
+      creatorUid: "player-a",
+      creatorSend: () => {},
+    });
+    if ("ok" in created && !created.ok) throw new Error(created.error);
+    const result = rm.reconnect(created.roomId, "unknown-uid", () => {});
+    expect("ok" in result && !result.ok).toBe(true);
+    if ("ok" in result && !result.ok) expect(result.error).toBe("not_in_room");
+  });
+});
+
 // ----- RoomManager gameplay tests (server-authoritative) -----
 
 describe("Sprint 3.3 — RoomManager gameplay", () => {

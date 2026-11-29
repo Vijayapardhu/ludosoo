@@ -17,7 +17,9 @@ export interface WireEnvelope<T extends WireMessage = WireMessage> {
 
 export type WireMessage =
   | ClientHello
+  | ClientReconnect
   | ServerWelcome
+  | ServerReconnect
   | ServerError
   | CreateRoom
   | RoomCreated
@@ -41,6 +43,21 @@ export interface ClientHello {
 export interface ServerWelcome {
   readonly type: "server.welcome";
   readonly uid: string; // verified Firebase UID
+  readonly serverTime: number;
+}
+
+export interface ClientReconnect {
+  readonly type: "client.reconnect";
+  readonly idToken: string; // Firebase ID token (verified → uid)
+  readonly roomId: string; // room to rejoin
+}
+
+export interface ServerReconnect {
+  readonly type: "server.reconnect";
+  readonly uid: string;
+  readonly roomId: string;
+  readonly seat: number;
+  readonly state: import("@ludo/game-engine").MatchState; // authoritative snapshot
   readonly serverTime: number;
 }
 

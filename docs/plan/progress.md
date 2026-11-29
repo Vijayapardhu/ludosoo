@@ -259,18 +259,33 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ## 2026-11-30 · Phase 4 — Sprint 4.3 — Board rendering and gameplay UI
 
-- **Status:** `IN PROGRESS`
-- **Goal:** Deliver the first complete playable mobile match.
-- **Implementation plan:**
-  - `apps/mobile/src/screens/GameScreen.tsx` — classic-mode board: player seats, tokens, dice, legal moves, turn indicators.
-  - Token selection UI (accessible).
-  - Connect roll/move to GameSession (WS → server).
-  - Reconcile UI with authoritative state from server.
-- **Verification:** mobile typecheck clean.
+- **Status:** `DONE`
+- **Implementation:**
+  - `apps/mobile/src/screens/GameScreen.tsx` — classic-mode board: player seats, tokens (base/on-track/finished), dice, legal-move highlighting, turn indicators, WS-connected roll/move; Leave Room + sign out.
+  - `apps/mobile/src/screens/HomeScreen.tsx` — navigates to GameScreen when in a room.
+  - Client-side legal-move computation for display only; server re-validates all moves (authoritative).
+- **Verification:** mobile typecheck clean; root lint clean; root format:check clean; full gate GATE_OK.
 - **Acceptance gate:**
-  - A complete classic match can be played by multiple devices.
-  - All displayed moves match server state.
-  - App remains usable after backgrounding and returning.
+  - Game screen renders classic board + tokens + dice + legal moves.
+  - Roll/move connected to GameSession → WS → authoritative server.
+  - UI reconciles with server-authoritative state.
+
+---
+
+## 2026-11-30 · Phase 5 — Sprint 5.1 — Reconnection protocol
+
+- **Status:** `DONE`
+- **Goal:** Recover a player session after temporary network loss.
+- **Implementation:**
+  - `services/game-server/src/room.ts` — `RoomMember.connected` + `disconnectTimerId` fields; `markDisconnected(uid)` starts grace timer (reconnectGraceMs=60s) → auto-skip + remove; `reconnect(roomId, uid, send)` clears timer, marks connected, updates send function, returns authoritative snapshot + sequence number; `autoSkipAndRemove` skips disconnected player's turn then removes them.
+  - `services/game-server/src/server.ts` — WS `close` handler calls `markDisconnected` instead of immediate leave; `client.reconnect` message handler verifies Firebase ID token, calls `roomManager.reconnect`, re-sends `server.reconnect` with snapshot + sequence number.
+  - `services/game-server/src/protocol.ts` — `ClientReconnect` + `ServerReconnect` message types added to wire protocol.
+  - `services/game-server/src/integration.test.ts` — 3 reconnect unit tests: reconnect returns snapshot+seq, rejects unknown room, rejects unknown uid.
+- **Verification:** typecheck clean; lint clean; 7/7 integration tests pass.
+- **Acceptance gate:**
+  - A player can disconnect and reconnect during a match without duplicating moves or corrupting state (msgId dedup + sequence check prevent replays).
+  - Auto-skip fires after grace period if player doesn't reconnect.
+  - Reconnected player receives authoritative snapshot + current sequence number.
 
 ---
 

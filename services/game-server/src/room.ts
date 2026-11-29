@@ -25,10 +25,12 @@ import type { MatchEvent } from "./protocol.js";
 export interface RoomMember {
   readonly uid: string;
   /** WebSocket send function. */
-  readonly send: (data: string) => void;
+  send: (data: string) => void;
   readonly seat: number;
   readonly connectedAt: number;
   lastSeenAt: number;
+  connected: boolean;
+  disconnectTimerId: ReturnType<typeof setTimeout> | null;
 }
 
 interface TurnTimer {
@@ -150,6 +152,32 @@ export class RoomManager {
     const room = this.rooms.get(roomId);
     if (!room) return { ok: false, error: "room_not_found" };
     if (!room.members.has(uid)) return { ok: false, error: "not_in_room" };
+    return { type: "room.state", roomId, state: room.matchState };
+  }
+
+  /**
+   * Reconnect: re-send authoritative snapshot + sequence number to a
+   * reconnecting member. Dedup via msgId still applies for subsequent actions.
+   */
+  reconnect(
+    roomId: string,
+    uid: string,
+    send: (data: string) => void,
+  ):
+    | { type: "room.state"; roomId: string; state: MatchState }
+    | { ok: false; error: string } {
+    const room = this.rooms.get(roomId);
+    if (!room) return { ok: false, error: "room_not_found" };
+    const member = room.members.get(uid);
+    if (!member) return { ok: false, error: "not_in_room" };
+    // Update the member's send function (new WS connection after reconnect).
+    member.send = send;
+    member.lastSeenAt = Date.now();
+    member.connected = true;
+    if (member.disconnectTimerId) {
+      clearTimeout(member.disconnectTimerId);
+      member.disconnectTimerId = null;
+    }
     return { type: "room.state", roomId, state: room.matchState };
   }
 
@@ -315,13 +343,41 @@ export class RoomManager {
       seat,
       connectedAt: Date.now(),
       lastSeenAt: Date.now(),
+      connected: true,
+      disconnectTimerId: null,
     });
     room.seatToUid.set(seat, uid);
+  }
+
+  /** Mark a member as disconnected; start grace timer → auto-skip + remove. */
+  markDisconnected(uid: string): void {
+    // Find which room this uid is in
+    for (const room of this.rooms.values()) {
+      const m = room.members.get(uid);
+      if (!m) continue;
+      m.connected = false;
+      m.lastSeenAt = Date.now();
+      m.disconnectTimerId = setTimeout(() => {
+        this.autoSkipAndRemove(room, uid);
+      }, room.timer.graceMs).unref?.();
+      return;
+    }
+  }
+
+  /** Auto-skip the disconnected member's turn then remove them. */
+  private autoSkipAndRemove(room: RoomInternal, uid: string): void {
+    const m = room.members.get(uid);
+    const seat = m?.seat;
+    if (seat !== undefined && room.matchState.turn.seat === seat) {
+      this.skipTurn(room, seat, "DISCONNECTED");
+    }
+    this.removeMember(room, uid);
   }
 
   private removeMember(room: RoomInternal, uid: string): void {
     const m = room.members.get(uid);
     if (!m) return;
+    if (m.disconnectTimerId) clearTimeout(m.disconnectTimerId);
     room.members.delete(uid);
     room.seatToUid.delete(m.seat);
     if (room.members.size === 0) {

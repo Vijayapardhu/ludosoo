@@ -13,9 +13,11 @@ import { randomUUID } from "node:crypto";
 import { WebSocket, WebSocketServer } from "ws";
 import { parseServerEnv, type ServerEnv } from "@ludo/config";
 import { verifyIdToken, type VerifiedIdentity } from "@ludo/firebase";
+import { type MatchState } from "@ludo/game-engine";
 import { RoomManager } from "./room.js";
 import type {
   ClientHello,
+  ClientReconnect,
   CreateRoom,
   Heartbeat,
   JoinRoom,
@@ -66,7 +68,7 @@ export function buildServer(env: ServerEnv = parseServerEnv()): Server {
   wss.on("connection", (ws) => {
     let conn: AuthedConn | null = null;
 
-    ws.on("message", (raw: Buffer) => {
+    ws.on("message", async (raw: Buffer) => {
       const text = raw.toString("utf8");
       let envelope: EnvelopeResult;
       try {
@@ -94,6 +96,15 @@ export function buildServer(env: ServerEnv = parseServerEnv()): Server {
             conns.set(ws, conn);
             sendWelcome(ws, identity.uid);
           });
+          break;
+
+        case "client.reconnect":
+          conn = await handleReconnect(
+            conn,
+            ws,
+            payload as ClientReconnect,
+            msgId,
+          );
           break;
 
         case "room.create":
@@ -147,9 +158,9 @@ export function buildServer(env: ServerEnv = parseServerEnv()): Server {
 
     ws.on("close", () => {
       if (conn) {
-        for (const roomId of conn.rooms) {
-          roomManager.leaveRoom(roomId, conn.uid);
-        }
+        // Mark disconnected (grace period allows reconnect);
+        // do NOT remove from room yet — auto-skip fires after graceMs.
+        roomManager.markDisconnected(conn.uid);
         conns.delete(ws);
       }
     });
@@ -186,6 +197,46 @@ async function handleHello(
   } catch {
     return null;
   }
+}
+
+async function handleReconnect(
+  conn: AuthedConn | null,
+  ws: WebSocket,
+  reconnect: ClientReconnect,
+  msgId: string,
+): Promise<AuthedConn | null> {
+  let identity: VerifiedIdentity | null;
+  try {
+    identity = await verifyIdToken(reconnect.idToken);
+  } catch {
+    sendError(ws, "auth_failed", "invalid Firebase ID token", msgId);
+    return conn;
+  }
+  if (!identity) {
+    sendError(ws, "auth_failed", "invalid Firebase ID token", msgId);
+    return conn;
+  }
+
+  // Replace/update the connection for this uid (new WS after reconnect).
+  const newConn: AuthedConn = { ws, uid: identity.uid, rooms: new Set() };
+  conns.set(ws, newConn);
+
+  // Rejoin the room (re-send authoritative snapshot + sequence number).
+  const result = roomManager.reconnect(reconnect.roomId, identity.uid, (data) =>
+    safeSend(ws, data),
+  );
+  if ("ok" in result && !result.ok) {
+    sendError(ws, result.error, "reconnect failed", msgId);
+    return newConn;
+  }
+  const created = result as {
+    readonly type: "room.state";
+    readonly roomId: string;
+    readonly state: MatchState;
+  };
+  newConn.rooms.add(reconnect.roomId);
+  safeSend(ws, JSON.stringify(envelope(created, msgId)));
+  return newConn;
 }
 
 function handleCreateRoom(
