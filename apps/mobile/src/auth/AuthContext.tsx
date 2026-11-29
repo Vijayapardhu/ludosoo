@@ -36,6 +36,7 @@ import {
   AuthorizationStatus,
   type RemoteMessage,
 } from "@react-native-firebase/messaging";
+import { GameSession } from "../ws/GameSession";
 
 export interface AuthState {
   readonly initializing: boolean;
@@ -96,6 +97,25 @@ export function AuthProvider({
     setState((s) => ({ ...s, presenceState: connectionState }));
   };
 
+  // WS game server URL (dev default; overridable via env).
+  const wsUrl = process.env.EXPO_PUBLIC_GAME_SERVER_URL ?? "ws://localhost:3000/ws";
+  let wsConnected = false;
+
+  // Connect to WS server and authenticate when a user signs in.
+  const connectAndAuth = async (u: any) => {
+    if (wsConnected) return;
+    try {
+      await GameSession.connect(wsUrl);
+      const token = await getIdToken(u);
+      if (token) {
+        GameSession.authenticate(token);
+        wsConnected = true;
+      }
+    } catch (err) {
+      console.warn("WS connect/auth failed:", (err as Error).message);
+    }
+  };
+
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
       setState((s) => ({
@@ -106,6 +126,8 @@ export function AuthProvider({
       }));
       // Write presence on sign-in / sign-out.
       void (user ? writePresence(user.uid, "online") : Promise.resolve());
+      // Connect + authenticate WS on sign-in.
+      if (user) void connectAndAuth(user);
     });
 
     // FCM: listen to foreground messages (app active).
@@ -114,6 +136,21 @@ export function AuthProvider({
       (remoteMessage: RemoteMessage) => {
         // Foreground FCM message received — app can surface a local notification.
         console.log("FCM foreground message:", JSON.stringify(remoteMessage));
+      },
+    );
+
+    // GameSession: init WS message handlers once.
+    GameSession.init(
+      (state) => {
+        // Match state received from server — UI can update via a global store.
+        console.log("Match state:", JSON.stringify(state));
+      },
+      (event) => {
+        // Match events (turn start/end, move, capture, finish, match end).
+        console.log("Match event:", JSON.stringify(event));
+      },
+      (code, message) => {
+        console.error("Game error:", code, message);
       },
     );
 

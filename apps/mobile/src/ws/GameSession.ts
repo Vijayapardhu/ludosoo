@@ -1,0 +1,145 @@
+/**
+ * Sprint 3.3 — Game session manager bridging mobile UI ↔ WS game server.
+ * Wraps WsClient + AuthContext to provide:
+ *   - authenticate (send client.hello with Firebase ID token)
+ *   - createRoom / joinRoom / leaveRoom
+ *   - roll / move / skip gameplay actions
+ *   - message handling for match events + state updates
+ * Server is authoritative: all actions validated server-side.
+ */
+import { useAuth } from "../auth/AuthContext";
+import { WsClient } from "./WsClient";
+
+export type MatchStateListener = (state: any) => void;
+export type EventListener = (event: any) => void;
+export type ErrorListener = (code: string, message: string) => void;
+
+let stateListener: MatchStateListener | null = null;
+let eventListener: EventListener | null = null;
+let errorListener: ErrorListener | null = null;
+let currentUid: string | null = null;
+let currentRoomId: string | null = null;
+
+export const GameSession = {
+  init: (
+    onState: MatchStateListener,
+    onEvent: EventListener,
+    onError: ErrorListener,
+  ): void => {
+    stateListener = onState;
+    eventListener = onEvent;
+    errorListener = onError;
+    WsClient.onMessage((raw) => {
+      try {
+        const msg = JSON.parse(raw);
+        if (!msg || typeof msg !== "object") return;
+        switch (msg.type) {
+          case "server.welcome":
+            currentUid = (msg as any).uid;
+            break;
+          case "room.state":
+            stateListener?.((msg as any).state);
+            break;
+          case "action.result":
+            if (!(msg as any).ok) {
+              errorListener?.(
+                (msg as any).error?.code ?? "unknown_error",
+                (msg as any).error?.message ?? "action failed",
+              );
+            } else if ((msg as any).state) {
+              stateListener?.((msg as any).state);
+            }
+            break;
+          case "match.event":
+            eventListener?.((msg as any).event);
+            break;
+          case "server.error":
+            errorListener?.((msg as any).code, (msg as any).message);
+            if ((msg as any).fatal) WsClient.disconnect();
+            break;
+        }
+      } catch {
+        // ignore malformed messages
+      }
+    });
+  },
+
+  connect: async (url: string): Promise<void> => {
+    await WsClient.connect(url);
+  },
+
+  authenticate: async (idToken: string): Promise<void> => {
+    WsClient.send({ v: "ludo-ws/1", msgId: `auth_${Date.now()}`, ts: Date.now(), payload: { type: "client.hello", idToken } });
+  },
+
+  createRoom: (rulesetId: string, playerCount: number): void => {
+    WsClient.send({
+      v: "ludo-ws/1",
+      msgId: `create_${Date.now()}`,
+      ts: Date.now(),
+      payload: { type: "room.create", rulesetId, playerCount },
+    });
+  },
+
+  joinRoom: (roomId: string): void => {
+    currentRoomId = roomId;
+    WsClient.send({
+      v: "ludo-ws/1",
+      msgId: `join_${Date.now()}`,
+      ts: Date.now(),
+      payload: { type: "room.join", roomId },
+    });
+  },
+
+  leaveRoom: (): void => {
+    if (!currentRoomId) return;
+    WsClient.send({
+      v: "ludo-ws/1",
+      msgId: `leave_${Date.now()}`,
+      ts: Date.now(),
+      payload: { type: "room.leave", roomId: currentRoomId },
+    });
+    currentRoomId = null;
+  },
+
+  roll: (seat: number, roll: number, seq: number): void => {
+    WsClient.send({
+      v: "ludo-ws/1",
+      msgId: `roll_${Date.now()}`,
+      ts: Date.now(),
+      payload: { type: "player.action", roomId: currentRoomId, action: { type: "ROLL", seat, roll, seq } },
+    });
+  },
+
+  move: (seat: number, tokenId: number, roll: number, seq: number): void => {
+    WsClient.send({
+      v: "ludo-ws/1",
+      msgId: `move_${Date.now()}`,
+      ts: Date.now(),
+      payload: { type: "player.action", roomId: currentRoomId, action: { type: "MOVE", seat, tokenId, roll, seq } },
+    });
+  },
+
+  skip: (seat: number, reason: "TIMEOUT" | "DISCONNECTED" | "NO_LEGAL_MOVE", seq: number): void => {
+    WsClient.send({
+      v: "ludo-ws/1",
+      msgId: `skip_${Date.now()}`,
+      ts: Date.now(),
+      payload: { type: "player.action", roomId: currentRoomId, action: { type: "SKIP", seat, reason, seq } },
+    });
+  },
+
+  heartbeat: (): void => {
+    WsClient.send({ v: "ludo-ws/1", msgId: `hb_${Date.now()}`, ts: Date.now(), payload: { type: "heartbeat" } });
+  },
+
+  disconnect: (): void => {
+    WsClient.disconnect();
+    currentUid = null;
+    currentRoomId = null;
+  },
+
+  isConnected: (): boolean => WsClient.isConnected(),
+  getUid: (): string | null => currentUid,
+  getRoomId: (): string | null => currentRoomId,
+};

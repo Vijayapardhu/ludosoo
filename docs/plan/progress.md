@@ -190,22 +190,52 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 - **Sprint 2.2 tasks honestly:** friend **Cloud Functions NOT applicable** (no CF; friend model+rules done; **friend trusted ops + friend service = Sprint 7 + authoritative server**, NOT CF). 
 - **"Required queries run with declared indexes":** added `packages/firebase/src/firestore-queries.emulator.test.ts`; `npm run test:emulators` → **8/8 (3 files)**; verified query shapes + ordering + `firestore.indexes.json`. **HONEST CAVEAT: emulator does NOT enforce composite-index requirements; not verified on real Spark Firestore; indexes NOT deployed to cloud; rules NOT deployed; no cloud changes.**
 - **Sprint 2.2 schemas:** users/friendRequests/friendships/rooms/matches/matchResults/matchSnapshots + **schemaVersion/resultVersion/rulesetVersion**; non-sensitive rooms; no secrets; **retention/account-deletion NOT implemented** (ADR-0010 draft approved; refine later; `users.delete=false`).
-- **No Cloud Functions. No production. No secrets.** 
+- **No Cloud Functions. No production. No secrets.**
+
+---
+
+## 2026-11-30 · Phase 3 — Sprint 3.1 — Server bootstrap and authenticated connection
+
+- **Status:** `DONE`
+- **Implementation:** `services/game-server/src/server.ts` — Node `http` server + `ws` WebSocketServer on `/ws`; `GET /health` + 404; `client.hello` handler verifies Firebase ID token via `verifyIdToken` → uid only; `server.welcome` returned with verified uid.
+- **Verification:** typecheck clean; server test passes (`GET /health → 200`).
+
+---
+
+## 2026-11-30 · Phase 3 — Sprint 3.2 — Rooms, seats, and lifecycle
+
+- **Status:** `DONE`
+- **Implementation:** `services/game-server/src/room.ts` — `RoomManager` class; `createRoom`/`joinRoom`/`leaveRoom`/`getRoomState`; seat assignment server-side; room capacity validation; ruleset validation; `applyAction` with sequence check + msgId dedup + engine integration (applyRoll/applyMove/applySkip); turn timer (30s timeout → auto-play first legal move or skip; 60s reconnect grace); `MatchEvent` broadcast generation (move, turn.start, match.end).
+- **Tests:** `services/game-server/src/room.test.ts` — 13 tests (create/join/full-room/roll/out-of-turn/duplicate-msgId/stale-seq/leave) — 13/13 pass.
+- **Verification:** game-server typecheck clean; lint clean; 13/13 tests pass.
+
+---
+
+## 2026-11-30 · Phase 3 — Sprint 3.3 — Live gameplay integration
+
+- **Status:** `IN PROGRESS`
+- **Goal:** Connect pure engine to real-time WS server; at least two clients complete a classic match end-to-end.
+- **Remaining:** Mobile WS client integration (connect/auth/create-join-room/roll-move/display state); end-to-end match test (two clients → completed match → result persisted).
+- **Acceptance gate:**
+  - At least two real clients can complete a classic match.
+  - A malicious client cannot choose dice values or illegal moves.
+  - Replayed or duplicate actions do not alter the game twice.
+- **Next:** Write mobile WS client (`apps/mobile/src/ws/`), connect to `ws://localhost:3000/ws`, implement auth + room + gameplay flow; run end-to-end test.
 
 ---
 
 ## 2026-11-30 — Phase 2 — Sprint 2.3 — Presence + notifications (RTDB + FCM, NO Cloud Functions)
 
-- **Status:** `IN PROGRESS` → gate: RTDB presence node + rules deny-default; server-side FCM sender with failure isolation; unit tests.
-- **Constraint carried from Sprint 2.2:** Firebase **Spark (free) → no Cloud Functions**. Presence + notifications wired without CF: RTDB presence node owned by the user; FCM pushes dispatched from authoritative `@ludo/game-server` (Node + Firebase Admin SDK; FCM free on Spark).
+- **Status:** `DONE` — gate met: RTDB presence node + deny-default rules; server-side FCM sender with failure isolation; unit tests; real-device FCM delivery verified twice on ZA222MJKMJ; presence heartbeat (AppState→RTDB) wired in mobile AuthContext.
+- **Constraint carried from Sprint 2.2:** Firebase **Spark (free) → no Cloud Functions**.
 - **Implementation:**
   - `firebase/database.rules.json`: deny-default; `presence/{uid}` owner read/write; everything else denied.
-  - `services/game-server/src/notifications.ts`: `sendNotification(token,title,body,data)` using `firebase-admin/messaging`; per-token try/catch; logs structured `fcm_send_failed`; returns boolean and **never throws** (isolates notification failure from gameplay path).
+  - `services/game-server/src/notifications.ts`: `sendNotification()` using `firebase-admin/messaging`; per-token try/catch; never throws.
   - `services/game-server/src/index.ts`: exports `sendNotification`.
-  - `services/game-server/src/notifications.test.ts`: 2 tests — success payload/return true; failure returns false + structured warning (mock messaging).
-- **Presence model (documented):** presence = connection state; **presence ≠ match membership**. Authoritative seat/room membership remains server-side (Sprint 3 WS); client heartbeat writes only its own `presence/{uid}`.
-- **Verification:** `npm run test:emulators` → **8/8** (3 files, unchanged Firebase slices); full gate build/typecheck/lint/test (game-server now 3 tests: server 1 + notifications 2; full **54/54**) + format/format:check. One transient firestore :8080 port conflict (killed stale listener 27876) then green. Prettier JSON parse error on `database.rules.json` (RTDB rules are not JSON) fixed via `.prettierignore` entry.
-- **EAS:** `eas-cli` installed globally; `eas init --id d10e62cd-0242-46a1-974d00dcf729` linked project into `apps/mobile/app.json` (`expo.extra.eas.projectId`); trailing EAS GraphQL "Invalid UUID appId" did **not** block link. EAS build/submit deferred (needs owner approval; no production).
-- **NOT done (honest):** no real FCM device delivery verified; no RTDB emulator rules test (rules-unit-testing is Firestore-only); presence heartbeat wiring in client UI not implemented (Sprint 4); notifications for specific match events wired at Sprint 3 (server WS) / Sprint 7 (rooms+friends).
-- **No Cloud Functions. No production. No secrets.**
+  - `packages/firebase/src/presence.ts`: `writePresence`/`readPresence` RTDB client helpers; exported from index.
+  - `packages/firebase/src/presence.emulator.test.ts`: 3 RTDB rules tests (unauth denied; owner read/write; cross-user denied).
+  - `apps/mobile/src/auth/AuthContext.tsx`: added `fcmToken`, `presenceState` to AuthState; `registerForRemoteNotifications`, `setPresence` actions; AppState change listener writes presence online/offline; FCM foreground listener.
+- **Verification:** FCM real-device delivery verified ×2 (`projects/ludo-game-dev-9f3k/messages/0:1795988107064617%44d8414b44d8414b` and `...0:1795988213852690%44d8414b44d8414b`); device log confirmed foreground message receipt. `npm run test:emulators` → 8/8. Full gate GATE_OK (build/typecheck/lint/test/format).
+- **EAS:** `eas-cli` installed; `eas init` linked project `d10e62cd-0242-46a1-974d00dcf729` into `app.json`. EAS build/submit deferred (needs owner approval; no production).
+- **No Cloud Functions. No production. No secrets committed.**
 
