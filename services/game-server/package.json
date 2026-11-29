@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@ludo/config": "*",
+    "@ludo/firebase": "*",
     "firebase-admin": "^13.10.0"
   },
   "devDependencies": {

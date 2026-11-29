@@ -11,6 +11,8 @@ export function AuthScreen(): React.JSX.Element {
     initializing,
     user,
     isGuest,
+    fcmToken,
+    registerForRemoteNotifications,
     signInEmail,
     signUpEmail,
     signInGoogle,
@@ -42,6 +44,11 @@ export function AuthScreen(): React.JSX.Element {
             : `Signed in: ${user.email ?? user.uid}`
           : "Not signed in"}
       </Text>
+      {fcmToken ? (
+        <Text
+          style={{ fontSize: 10, color: "#666", marginBottom: 4 }}
+        >{`FCM: ${fcmToken}`}</Text>
+      ) : null}
       {error ? <Text style={{ color: "red" }}>{error}</Text> : null}
       <TextInput
         placeholder="email"
@@ -70,6 +77,10 @@ export function AuthScreen(): React.JSX.Element {
       <Button
         title="Continue as guest"
         onPress={() => void wrap(() => signInGuest())}
+      />
+      <Button
+        title="Register FCM"
+        onPress={() => registerForRemoteNotifications().catch(() => {})}
       />
       {isGuest ? (
         <Button

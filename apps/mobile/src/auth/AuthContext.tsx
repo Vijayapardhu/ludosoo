@@ -25,11 +25,21 @@ import {
   type User,
 } from "@react-native-firebase/auth";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
+import {
+  getMessaging,
+  requestPermission,
+  getToken,
+  onMessage,
+  AuthorizationStatus,
+  type RemoteMessage,
+} from "@react-native-firebase/messaging";
 
 export interface AuthState {
   readonly initializing: boolean;
   readonly user: User | null;
   readonly isGuest: boolean;
+  /** FCM registration token (device-level). Null until granted. */
+  readonly fcmToken: string | null;
 }
 
 export interface AuthActions {
@@ -42,6 +52,8 @@ export interface AuthActions {
   signInGuest: () => Promise<void>; // anonymous; requires Anonymous provider enabled
   linkGuestWithEmail: (email: string, password: string) => Promise<void>; // guest -> permanent, SAME uid
   signOut: () => Promise<void>;
+  /** Request notification permission + refresh FCM token. */
+  registerForRemoteNotifications: () => Promise<string | null>;
 }
 
 const AuthContext = createContext<(AuthState & AuthActions) | null>(null);
@@ -55,22 +67,58 @@ export function AuthProvider({
     initializing: true,
     user: null,
     isGuest: false,
+    fcmToken: null,
   });
 
+  const auth = getAuth();
+  const messaging = getMessaging();
+
   useEffect(() => {
-    const auth = getAuth();
     const unsub = onAuthStateChanged(auth, (user) => {
-      setState({
+      setState((s) => ({
+        ...s,
         initializing: false,
         user,
         isGuest: user?.isAnonymous ?? false,
-      });
+      }));
     });
-    return unsub;
+
+    // FCM: listen to foreground messages (app active).
+    const onMessageUnsub = onMessage(
+      messaging,
+      (remoteMessage: RemoteMessage) => {
+        // Foreground FCM message received — app can surface a local notification.
+        console.log("FCM foreground message:", JSON.stringify(remoteMessage));
+      },
+    );
+
+    // Register FCM token once a user signs in (or state initializes with a user).
+    void registerForRemoteNotifications();
+
+    return () => {
+      unsub();
+      onMessageUnsub();
+    };
   }, []);
 
+  const registerForRemoteNotifications = async (): Promise<string | null> => {
+    try {
+      const authStatus = await requestPermission(messaging);
+      const enabled =
+        authStatus === AuthorizationStatus.AUTHORIZED ||
+        authStatus === AuthorizationStatus.PROVISIONAL;
+      if (!enabled) return null;
+      const token = await getToken(messaging);
+      console.log("FCM_TOKEN:", token);
+      setState((s) => ({ ...s, fcmToken: token }));
+      return token;
+    } catch (err) {
+      console.warn("FCM registration failed:", (err as Error).message);
+      return null;
+    }
+  };
+
   const actions = useMemo<AuthActions>(() => {
-    const auth = getAuth();
     return {
       getIdToken: async () => {
         const current = auth.currentUser;
@@ -121,6 +169,7 @@ export function AuthProvider({
       signOut: async () => {
         await signOut(auth);
       },
+      registerForRemoteNotifications,
     };
   }, []);
 
