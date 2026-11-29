@@ -73,8 +73,8 @@ A roll `r ∈ 1..6`. Legal moves are computed server-side. A move `(token, r)` i
 ## 7. Home path, finish, win, placement
 
 - `home[0..4]`, then `progress == 57` finished. Exact roll required. Finished tokens neither move nor block.
-- **Win:** a player **wins when all 4 tokens are finished** (approved).
-- **Match end & placements (DRAFT pending owner approval — see ADR-0005):** proposed `matchEndMode = winner-take-first-end`: match ends immediately when first player finishes all 4 (1st place); remaining players ranked by (tokens finished desc, total progress desc, tie → seat order); no further play. Alternative `full-standings`: continue until all players finish for complete ordering. **Not yet approved; Sprint 0.1 gate item.**
+- **Win:** a player **wins when all 4 tokens are finished** (approved); first to finish all 4 = 1st place / winner.
+- **Match end & placements (approved — see ADR-0005 `full-standings`):** match **continues until all (non-forfeited) players have finished all 4**; final ordering = order each player finishes last token. `matchEndMode = full-standings`. Forfeited/explicitly-left players removed; match ends when remaining finish; forfeited ranked last. (Owner chose full-standings over proposed `winner-take-first-end`.)
 
 ## 8. Turn progression
 
@@ -84,9 +84,9 @@ A roll `r ∈ 1..6`. Legal moves are computed server-side. A move `(token, r)` i
 
 ## 9. Timeout & disconnect (approved owner defaults; see ADR-0003)
 
-- **Turn timeout:** proposed `turnTimeoutMs = 30000`. On timeout, server applies **auto-move** if a legal move exists else **skip**; policy `auto-play + skip`. **Turn-timeout duration is a proposed default pending owner confirmation** (owner approved grace 60s + auto-play + skip; did not re-state the 30s value).
-- **Disconnected player:** **reconnect grace `reconnectGraceMs = 60000`.** Within grace, player may reconnect (auth + membership verified, authoritative snapshot + sequence number, no action replay — Sprint 5). After grace, **auto-play + skip**: server rolls and applies deterministic auto-move, or skips when no legal move, for that player's turns. **Forfeit on explicit leave.** Policy visible to players (FR-RECONNECT-06). Distinguishes temporary loss vs intentional leave (FR-RECONNECT-07).
-- **Auto-play deterministic policy (proposed):** choose first legal move in canonical order: token id ascending. Extra turns from auto-played sixes are auto-played until turn ends (three-six cap applies). Recorded in match log.
+- **Turn timeout:** **confirmed** `turnTimeoutMs = 30000` (owner 2026-11-30). On timeout, server applies **auto-move** if a legal move exists else **skip**; policy `auto-play + skip`. **Turn-timeout duration confirmed 30s** (owner 2026-11-30).
+- **Disconnected player:** **reconnect grace `reconnectGraceMs = 60000` (confirmed).** Within grace, player may reconnect (auth + membership verified, authoritative snapshot + sequence number, no action replay — Sprint 5). After grace, **auto-play + skip**: server rolls and applies deterministic auto-move, or skips when no legal move, for that player's turns. **Forfeit on explicit leave.** Policy visible to players (FR-RECONNECT-06). Distinguishes temporary loss vs intentional leave (FR-RECONNECT-07).
+- **Auto-play deterministic policy (proposed, consistent with confirmed auto-play + skip):** choose first legal move in canonical order: token id ascending. Extra turns from auto-played sixes are auto-played until turn ends (three-six cap applies). Recorded in match log.
 - **Disconnected-player disconnected status** shown to others; match continues (SRS reliability: single disconnect must not crash/invalidate match).
 
 ## 10. Determinism
@@ -99,7 +99,7 @@ A roll `r ∈ 1..6`. Legal moves are computed server-side. A move `(token, r)` i
 
 ## 12. Known open items
 
-- Exact star offset (+8) pinned; pending owner confirmation in Sprint 0.1 review.
-- Match-end/placement mode (§7) — DRAFT.
+- Exact star offset (+8) **confirmed** (owner 2026-11-30).
+- Match-end/placement mode (§7) **approved `full-standings`** (ADR-0005).
 - Initial turn-order shuffle policy — Sprint 3.
-- Turn-timeout duration 30s — proposed default.
+- Turn-timeout duration 30s **confirmed** (owner 2026-11-30).

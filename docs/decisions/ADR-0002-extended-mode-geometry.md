@@ -1,6 +1,6 @@
 # ADR-0002 — Extended 6- and 8-player geometry
 
-**Date:** 2026-11-29 · **Status:** Proposed — awaiting owner approval
+**Date:** 2026-11-29 (proposed) · **2026-11-30 (approved by owner)** · **Status:** Approved
 
 ## Context & problem
 Owner: extended 6/8-player modes **required in first release**, pending approval of geometry. SRS §5.2: exact 6/8 layouts must be approved before implementation; must not assume extra colors on classic board; shared-track length, home paths, safe squares, collision rules must be explicit. No geometry existed.
@@ -12,7 +12,7 @@ Owner: extended 6/8-player modes **required in first release**, pending approval
 4. Hand-drawn bespoke 6/8 boards — max fidelity, more work; engine model unaffected; can layer on later.
 
 ## Decision
-Propose option 1 as DRAFT `extended-6p-v1` / `extended-8p-v1`. **Not approved; no engine work until owner approves.** Rendering choice flagged separate (Sprint 4.4).
+Option 1 adopted as **approved** `extended-6p-v1` / `extended-8p-v1`. Owner approved as proposed (2026-11-30): L=78/104, total=83/109, 12/16 safe, SECTOR=13, home=5, 4 tokens, same rules, star +8. Rendering choice flagged separate (Sprint 4.4).
 
 ## Reasoning & trade-offs
 Symmetric 13-per-sector generalizes classic provably; equal path lengths; safe-set pattern consistent; single engine. Trade-off: longer matches at N=6/8; compact variant noted. No claim these are any official Ludo King layouts; clearly a proposed internally-consistent geometry.

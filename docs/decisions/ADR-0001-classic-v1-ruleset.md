@@ -17,7 +17,7 @@ SRS leaves classic specifics configurable/unspecified ("entry normally six", ext
 Matches familiar digital Ludo; pure engine + versioned config satisfies SRS §5.3; simpler than inventing novel rules. Approving my draft baseline rather than full authoring keeps Sprint 0.1 moving; reversible until engine built.
 
 ## Consequences
-Sprint 1 can start once placement (ADR-0005) + star-offset confirmed. `classic-v1` immutable once a match starts; changes = `classic-v2`.
+Sprint 1 can start; placement (ADR-0005 `full-standings`) + star-offset(+8) + turn-timeout(30s) confirmed. `classic-v1` immutable once a match starts; changes = `classic-v2`.
 
-## Open
-Match-end/placement (ADR-0005); star offset; initial turn-order shuffle; turn-timeout value (ADR-0003).
+## Resolved
+Match-end/placement APPROVED `full-standings` (ADR-0005); star +8 confirmed; turn-timeout 30s + grace 60s confirmed (ADR-0003); grace + auto-play + skip confirmed. Remaining open (non-blocking): initial turn-order shuffle (Sprint 3).

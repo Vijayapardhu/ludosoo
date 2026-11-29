@@ -16,7 +16,7 @@ Follow approved plan:
 - **Firebase:** Auth (guest + permanent + linking; stable UID); Firestore durable data; RTDB presence; Cloud Functions trusted workflows; FCM; App Check; Security Rules deny-by-default. **Firebase NOT live gameplay transport.** Not yet configured.
 - **Engine:** pure TS `packages/game-engine`, no Firebase/WS/UI. **Protocol:** `packages/protocol`. Monorepo per plan §3. 
 - **Testing:** Vitest + RN testing + Firebase Emulator + Playwright; CI GitHub Actions. 
-- **Hosting:** persistent WS-capable; evaluate Cloud Run constraints (ADR-0006 open). Not chosen.
+- **Hosting:** persistent WS-capable. **Owner goal: deploy for FREE (2026-11-30).** No production deploy without explicit approval. **Provider NOT chosen**; evaluate in Sprint 3 (ADR-0009 to follow). Honest caveat: free-tier terms change and current 2026 pricing/free-tier rules could not be verified (web search unavailable); re-verify at deploy time. Candidates to evaluate: (a) self-host on a provider **always-free small VM** (e.g. GCP `e2-micro` always-free region + Caddy/Node + `wss`) + **Firebase Spark** free tier for Auth/Firestore/RTDB/Hosting; (b) **Fly.io** free allowance persistent-WS; (c) **Cloud Run** — persistent WebSockets need always-on instance, typically exceeds free tier; (d) **Cloudflare Workers + Durable Objects** free tier; (e) **Render** free (sleep; poor for live WS). Key constraint: **persistent WebSockets + always-on process** vs **free tiers that sleep/scale-to-zero or bill always-on**.
 - **Secrets:** env vars + managed secrets; no committed credentials; `.env.example`. `.gitignore` added.
 
 ## Package boundaries

@@ -19,7 +19,7 @@ See `agileplan.md` §3 + `AGENTS.md`. Currently: `srs.md`, `agileplan.md`, `docs
 Not yet scaffolded. Sprint 0.2 adds monorepo + `.env.example` + commands (`npm install`, `lint`, `typecheck`, `test`, `build`, emulators). **No app/server to run yet; nothing claimed verified.**
 
 ## Game modes
-Classic 2–4 (`classic-v1`, approved); Extended 6/8 (`extended-*`, **not yet approved/built**); public matchmaking deferred Phase 7.
+Classic 2–4 (`classic-v1`, approved); Extended 6/8 (`extended-6p-v1`/`extended-8p-v1`, approved geometry, not yet built); public matchmaking deferred Phase 7.
 
 ## Status / known limitations
 See `docs/decisions/open-questions.md` + `docs/plan/progress.md`. No tests, builds, deployment, or manual gameplay verified yet.

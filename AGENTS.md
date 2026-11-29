@@ -25,7 +25,7 @@ See `docs/plan/progress.md`. **Sprint 0.1 IN PROGRESS**; blocked items in `docs/
 Strict TypeScript; no `any`; small pure functions; engine independent; protocol-versioned; immutable state transitions. Tests: legal/illegal moves, entry/dice, capture/safe, home/finish, extra-turns/3-sixes, every player count, deterministic replay; multiplayer integration; security; rules tests via emulator. TDD. Do not weaken tests to pass; fix root cause; report actual results; never claim success not observed.
 
 ## Rulesets
-Versioned config. `classic-v1` approved. `extended-6p-v1`/`extended-8p-v1` DRAFT. Match retains started version. Docs `docs/rulesets/`. Approved rules not invented.
+Versioned config. `classic-v1` approved. `extended-6p-v1`/`extended-8p-v1` APPROVED geometry; rendering→Sprint 4.4. `full-standings` placement. Match retains started version. Docs `docs/rulesets/`. Approved rules not invented.
 
 ## Git & secret-handling
 Feature branch per sprint; no direct default-branch commits; no force-push/history rewrite/destructive ops without explicit approval; no secrets committed; `.env` ignored; `.env.example` safe placeholders; inspect staged diff; no generated output. No production deploy without explicit approval; production read-only by default.
