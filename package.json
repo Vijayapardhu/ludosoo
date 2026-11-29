@@ -19,6 +19,7 @@
     "lint": "npm run --workspaces --if-present lint",
     "typecheck": "npm run --workspaces --if-present typecheck",
     "test": "npm run --workspaces --if-present test",
+    "test:emulators": "firebase emulators:exec --only auth,firestore --project ludo-game-dev-9f3k --config firebase/firebase.json \"npm run test:emulators -w @ludo/firebase\"",
     "build": "npm run build -w @ludo/config && npm run --workspaces --if-present build",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
