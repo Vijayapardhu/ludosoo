@@ -1,13 +1,50 @@
-import { createServer, type Server } from "node:http";
-import { parseServerEnv, type ServerEnv } from "@ludo/config";
-
 /**
- * Minimal authoritative game server scaffold (Sprint 0.2).
- * Sprint 3 adds secure WebSockets, Firebase token verification, rooms, engine integration.
- * NOT gameplay yet. No secrets.
+ * Sprint 3 — authoritative WebSocket game server.
+ * - Secure WebSocket transport (ws over node:http).
+ * - Firebase ID token verification server-side → uid only (never trust client uid).
+ * - Private rooms only (matchmaking deferred Phase 7).
+ * - Engine integration: validate + order actions; sequence + msgId dedup.
+ * - Turn timers + auto-play/skip; reconnect grace.
+ * - Match events → FCM (failure-isolated).
+ * - NOT production; explicit owner approval required for deploy.
  */
+import { createServer, type Server } from "node:http";
+import { randomUUID } from "node:crypto";
+import { WebSocket, WebSocketServer } from "ws";
+import { parseServerEnv, type ServerEnv } from "@ludo/config";
+import { verifyIdToken, type VerifiedIdentity } from "@ludo/firebase";
+import { RoomManager } from "./room.js";
+import type {
+  ClientHello,
+  CreateRoom,
+  Heartbeat,
+  JoinRoom,
+  LeaveRoom,
+  PlayerAction,
+  RoomCreated,
+  RoomJoined,
+  WireEnvelope,
+  WireMessage,
+} from "./protocol.js";
+
+/** Module-level singletons (single process; durable → Sprint 3.2). */
+const roomManager = new RoomManager();
+const conns = new Map<WebSocket, AuthedConn>();
+
+/** Authenticated client connection. */
+interface AuthedConn {
+  readonly ws: WebSocket;
+  readonly uid: string;
+  readonly rooms: Set<string>;
+}
+
+/** Envelope parse result. */
+type EnvelopeResult =
+  | { ok: true; envelope: WireEnvelope<WireMessage> }
+  | { ok: false; code: string; message: string };
+
 export function buildServer(env: ServerEnv = parseServerEnv()): Server {
-  const server = createServer((req, res) => {
+  const http = createServer((req, res) => {
     const url = req.url ?? "/";
     if (req.method === "GET" && (url === "/health" || url === "/healthz")) {
       res.writeHead(200, { "content-type": "application/json" });
@@ -23,13 +60,111 @@ export function buildServer(env: ServerEnv = parseServerEnv()): Server {
     res.writeHead(404, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: "not_found" }));
   });
-  return server;
+
+  const wss = new WebSocketServer({ server: http, path: "/ws" });
+
+  wss.on("connection", (ws) => {
+    let conn: AuthedConn | null = null;
+
+    ws.on("message", (raw: Buffer) => {
+      const text = raw.toString("utf8");
+      let envelope: EnvelopeResult;
+      try {
+        const parsed = JSON.parse(text);
+        envelope = parseEnvelope(parsed);
+      } catch {
+        sendError(ws, "invalid_json", "message is not valid JSON");
+        return;
+      }
+      if (!envelope.ok) {
+        sendError(ws, envelope.code, envelope.message);
+        return;
+      }
+      const { msgId, payload } = envelope.envelope;
+
+      switch (payload.type) {
+        case "client.hello":
+          handleHello(payload as ClientHello).then((identity) => {
+            if (!identity) {
+              sendError(ws, "auth_failed", "invalid Firebase ID token");
+              ws.close();
+              return;
+            }
+            conn = { ws, uid: identity.uid, rooms: new Set() };
+            conns.set(ws, conn);
+            sendWelcome(ws, identity.uid);
+          });
+          break;
+
+        case "room.create":
+          if (!conn) {
+            sendError(ws, "not_authenticated", "authenticate first");
+            return;
+          }
+          handleCreateRoom(conn, payload as CreateRoom, msgId);
+          break;
+
+        case "room.join":
+          if (!conn) {
+            sendError(ws, "not_authenticated", "authenticate first");
+            return;
+          }
+          handleJoinRoom(conn, payload as JoinRoom, msgId);
+          break;
+
+        case "room.leave":
+          if (!conn) {
+            sendError(ws, "not_authenticated", "authenticate first");
+            return;
+          }
+          handleLeaveRoom(conn, payload as LeaveRoom, msgId);
+          break;
+
+        case "player.action":
+          if (!conn) {
+            sendError(ws, "not_authenticated", "authenticate first");
+            return;
+          }
+          handlePlayerAction(conn, payload as PlayerAction, msgId);
+          break;
+
+        case "heartbeat":
+          if (!conn) {
+            sendError(ws, "not_authenticated", "authenticate first");
+            return;
+          }
+          handleHeartbeat(conn, payload as Heartbeat, msgId);
+          break;
+
+        default:
+          sendError(
+            ws,
+            "unknown_message",
+            `unknown message type: ${(payload as { type: string }).type}`,
+          );
+      }
+    });
+
+    ws.on("close", () => {
+      if (conn) {
+        for (const roomId of conn.rooms) {
+          roomManager.leaveRoom(roomId, conn.uid);
+        }
+        conns.delete(ws);
+      }
+    });
+
+    ws.on("error", () => {
+      ws.close();
+    });
+  });
+
+  return http;
 }
 
 export function startServer(env: ServerEnv = parseServerEnv()): Server {
   const server = buildServer(env);
   server.listen(env.port, () => {
-    // structured-ish startup log (Sprint 3.1 adds correlation ids + structured logging)
     console.log(
       JSON.stringify({
         msg: "game-server listening",
@@ -39,4 +174,199 @@ export function startServer(env: ServerEnv = parseServerEnv()): Server {
     );
   });
   return server;
+}
+
+/* ---------- handlers ---------- */
+
+async function handleHello(
+  hello: ClientHello,
+): Promise<VerifiedIdentity | null> {
+  try {
+    return await verifyIdToken(hello.idToken);
+  } catch {
+    return null;
+  }
+}
+
+function handleCreateRoom(
+  conn: AuthedConn,
+  create: CreateRoom,
+  msgId: string,
+): void {
+  const uid = conn.uid;
+  const result = roomManager.createRoom({
+    rulesetId: create.rulesetId,
+    playerCount: create.playerCount,
+    creatorUid: uid,
+    creatorSend: (data) => safeSend(conn.ws, data),
+  });
+  if ("ok" in result && !result.ok) {
+    sendError(conn.ws, result.error, "create room failed", msgId);
+    return;
+  }
+  // narrowed: result is RoomCreated
+  const created = result as RoomCreated;
+  conn.rooms.add(created.roomId);
+  safeSend(conn.ws, JSON.stringify(envelope(created, msgId)));
+}
+
+function handleJoinRoom(conn: AuthedConn, join: JoinRoom, msgId: string): void {
+  const uid = conn.uid;
+  const result = roomManager.joinRoom(join.roomId, uid, (data) =>
+    safeSend(conn.ws, data),
+  );
+  if ("ok" in result && !result.ok) {
+    sendError(conn.ws, result.error, "join room failed", msgId);
+    return;
+  }
+  // narrowed: result is RoomJoined
+  const joined = result as RoomJoined;
+  conn.rooms.add(join.roomId);
+  safeSend(conn.ws, JSON.stringify(envelope(joined, msgId)));
+  broadcastRoom(conn, join.roomId, {
+    type: "room.state",
+    roomId: join.roomId,
+    state: joined.state,
+  });
+}
+
+function handleLeaveRoom(
+  conn: AuthedConn,
+  leave: LeaveRoom,
+  msgId: string,
+): void {
+  roomManager.leaveRoom(leave.roomId, conn.uid);
+  conn.rooms.delete(leave.roomId);
+  safeSend(
+    conn.ws,
+    JSON.stringify(
+      envelope({ type: "room.left", roomId: leave.roomId }, msgId),
+    ),
+  );
+}
+
+function handlePlayerAction(
+  conn: AuthedConn,
+  action: PlayerAction,
+  msgId: string,
+): void {
+  const uid = conn.uid;
+  const { result, events } = roomManager.applyAction(
+    action.roomId,
+    uid,
+    msgId,
+    action.action,
+  );
+  safeSend(
+    conn.ws,
+    JSON.stringify(
+      envelope({ type: "action.result", msgId, ...result }, msgId),
+    ),
+  );
+  for (const ev of events) {
+    broadcastRoom(conn, action.roomId, ev);
+  }
+  if (result.ok && result.state) {
+    broadcastRoom(conn, action.roomId, {
+      type: "room.state",
+      roomId: action.roomId,
+      state: result.state,
+    });
+  }
+}
+
+function handleHeartbeat(
+  conn: AuthedConn,
+  _hb: Heartbeat,
+  msgId: string,
+): void {
+  safeSend(
+    conn.ws,
+    JSON.stringify(envelope({ type: "heartbeat.ack", ts: Date.now() }, msgId)),
+  );
+}
+
+/* ---------- helpers ---------- */
+
+function parseEnvelope(parsed: unknown): EnvelopeResult {
+  if (!parsed || typeof parsed !== "object") {
+    return {
+      ok: false,
+      code: "invalid_envelope",
+      message: "envelope must be an object",
+    };
+  }
+  const obj = parsed as Record<string, unknown>;
+  if (obj.v !== "ludo-ws/1") {
+    return {
+      ok: false,
+      code: "bad_version",
+      message: "unsupported wire protocol version",
+    };
+  }
+  if (typeof obj.msgId !== "string" || obj.msgId.length === 0) {
+    return { ok: false, code: "missing_msg_id", message: "msgId required" };
+  }
+  if (typeof obj.ts !== "number") {
+    return { ok: false, code: "missing_ts", message: "ts required" };
+  }
+  if (!obj.payload || typeof obj.payload !== "object") {
+    return { ok: false, code: "missing_payload", message: "payload required" };
+  }
+  return { ok: true, envelope: obj as unknown as WireEnvelope<WireMessage> };
+}
+
+function sendWelcome(ws: WebSocket, uid: string): void {
+  safeSend(
+    ws,
+    JSON.stringify(
+      envelope({ type: "server.welcome", uid, serverTime: Date.now() }),
+    ),
+  );
+}
+
+function sendError(
+  ws: WebSocket,
+  code: string,
+  message: string,
+  msgId?: string,
+): void {
+  safeSend(
+    ws,
+    JSON.stringify(envelope({ type: "server.error", code, message }, msgId)),
+  );
+}
+
+function safeSend(ws: WebSocket, data: string): void {
+  if (ws.readyState === WebSocket.OPEN) {
+    try {
+      ws.send(data);
+    } catch {
+      // send failure isolated; never blocks.
+    }
+  }
+}
+
+function envelope<T extends WireMessage>(
+  payload: T,
+  echoMsgId?: string,
+): WireEnvelope<T> {
+  return {
+    v: "ludo-ws/1",
+    msgId: echoMsgId ?? randomUUID(),
+    ts: Date.now(),
+    payload,
+  } as WireEnvelope<T>;
+}
+
+function broadcastRoom(
+  conn: AuthedConn,
+  roomId: string,
+  payload: WireMessage,
+): void {
+  for (const [ws, c] of conns) {
+    if (c.uid !== conn.uid && c.rooms.has(roomId)) {
+      safeSend(ws, JSON.stringify(envelope(payload)));
+    }
+  }
 }
