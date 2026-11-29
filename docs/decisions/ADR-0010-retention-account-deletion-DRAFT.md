@@ -1,6 +1,6 @@
 # ADR-0010 — Data retention & account-deletion policy (DRAFT — pending owner approval)
 
-**Date:** 2026-11-30 · **Status:** Proposed — NOT implemented. Sprint 2.2 task; owner deferred earlier; **not inventing policy.**
+**Date:** 2026-11-30 · **Status:** Draft approved (owner, 2026-11-30: "approve draft; refine later"); NOT implemented; exact periods + deletion details refined later. Sprint 2.2 task; owner deferred earlier; **not inventing policy.**
 
 ## Context & problem
 SRS §9.3 requires retention periods + account-deletion process; privacy; "avoid storing unnecessary personal data." Sprint 0.1 deferred; Sprint 2.2 task "Define deletion and retention workflows." No owner values given. Currently `users.delete=false`; no deletion workflow; no retention automation.
