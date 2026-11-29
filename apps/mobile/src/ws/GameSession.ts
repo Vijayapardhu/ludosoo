@@ -7,11 +7,10 @@
  *   - message handling for match events + state updates
  * Server is authoritative: all actions validated server-side.
  */
-import { useAuth } from "../auth/AuthContext";
 import { WsClient } from "./WsClient";
 
-export type MatchStateListener = (state: any) => void;
-export type EventListener = (event: any) => void;
+export type MatchStateListener = (state: Record<string, unknown>) => void;
+export type EventListener = (event: Record<string, unknown>) => void;
 export type ErrorListener = (code: string, message: string) => void;
 
 let stateListener: MatchStateListener | null = null;
@@ -19,7 +18,7 @@ let eventListener: EventListener | null = null;
 let errorListener: ErrorListener | null = null;
 let currentUid: string | null = null;
 let currentRoomId: string | null = null;
-let currentRoomState: any = null; // latest MatchState from server
+let currentRoomState: Record<string, unknown> | null = null;
 
 export const GameSession = {
   init: (
@@ -36,29 +35,37 @@ export const GameSession = {
         if (!msg || typeof msg !== "object") return;
         switch (msg.type) {
           case "server.welcome":
-            currentUid = (msg as any).uid;
+            currentUid = (msg as { uid?: string }).uid ?? null;
             break;
           case "room.state":
-            currentRoomState = (msg as any).state;
-            stateListener?.((msg as any).state);
+            currentRoomState = msg.state as Record<string, unknown>;
+            stateListener?.(msg.state as Record<string, unknown>);
             break;
           case "action.result":
-            if (!(msg as any).ok) {
+            if (!(msg as { ok?: boolean }).ok) {
               errorListener?.(
-                (msg as any).error?.code ?? "unknown_error",
-                (msg as any).error?.message ?? "action failed",
+                (msg as { error?: { code?: string; message?: string } }).error
+                  ?.code ?? "unknown_error",
+                (msg as { error?: { code?: string; message?: string } }).error
+                  ?.message ?? "action failed",
               );
-            } else if ((msg as any).state) {
-              currentRoomState = (msg as any).state;
-              stateListener?.((msg as any).state);
+            } else if ((msg as { state?: unknown }).state) {
+              currentRoomState = (msg as { state?: Record<string, unknown> })
+                .state!;
+              stateListener?.(
+                (msg as { state?: Record<string, unknown> }).state!,
+              );
             }
             break;
           case "match.event":
-            eventListener?.((msg as any).event);
+            eventListener?.(msg.event as Record<string, unknown>);
             break;
           case "server.error":
-            errorListener?.((msg as any).code, (msg as any).message);
-            if ((msg as any).fatal) WsClient.disconnect();
+            errorListener?.(
+              (msg as { code?: string }).code ?? "",
+              (msg as { message?: string }).message ?? "",
+            );
+            if ((msg as { fatal?: boolean }).fatal) WsClient.disconnect();
             break;
         }
       } catch {
@@ -110,7 +117,8 @@ export const GameSession = {
     currentRoomId = null;
   },
 
-  roll: (seat: number, roll: number, seq: number): void => {
+  roll: (seat: number, seq: number): void => {
+    // Server generates dice server-authoritatively; client never chooses dice.
     WsClient.send({
       v: "ludo-ws/1",
       msgId: `roll_${Date.now()}`,
@@ -118,7 +126,7 @@ export const GameSession = {
       payload: {
         type: "player.action",
         roomId: currentRoomId,
-        action: { type: "ROLL", seat, roll, seq },
+        action: { type: "ROLL", seat, seq },
       },
     });
   },
@@ -171,11 +179,21 @@ export const GameSession = {
   isConnected: (): boolean => WsClient.isConnected(),
   getUid: (): string | null => currentUid,
   getRoomId: (): string | null => currentRoomId,
-  getRoomState: (): any => currentRoomState,
-  getRoomPlayers: (): Array<{ seat: number; uid: string; forfeited: boolean }> =>
-    currentRoomState?.players?.map((p: any) => ({
+  getRoomState: (): Record<string, unknown> | null => currentRoomState,
+  getRoomPlayers: (): Array<{
+    seat: number;
+    uid: string;
+    forfeited: boolean;
+  }> =>
+    (
+      (currentRoomState?.players as Array<{
+        seat: number;
+        uid: string;
+        forfeited: boolean;
+      }>) ?? []
+    ).map((p) => ({
       seat: p.seat,
-      uid: p.id,
+      uid: p.uid,
       forfeited: !!p.forfeited,
-    })) ?? [],
+    })),
 };

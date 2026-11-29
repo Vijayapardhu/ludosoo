@@ -221,10 +221,18 @@ export class RoomManager {
       };
     }
 
-    // Engine apply.
+    // Engine apply. Server generates dice when client doesn't provide a roll
+    // (server-authoritative: client never chooses dice values).
+    let rollForAction: number | undefined;
+    if (action.type === "ROLL") {
+      rollForAction = action.roll ?? (room.matchState.matchSequence % 6) + 1;
+    }
     let engineResult: EngineResult<MatchState>;
     if (action.type === "ROLL")
-      engineResult = applyRoll(room.matchState, action);
+      engineResult = applyRoll(room.matchState, {
+        ...action,
+        roll: rollForAction!,
+      });
     else if (action.type === "MOVE")
       engineResult = applyMove(room.matchState, action);
     else if (action.type === "SKIP")

@@ -28,7 +28,9 @@ export function HomeScreen(): React.JSX.Element {
       (event) => {
         // Match events (turn start, move, capture, finish, match end).
         if (event.kind === "match.end") {
-          setStatus(`Match complete. Standings: ${JSON.stringify(event.standings)}`);
+          setStatus(
+            `Match complete. Standings: ${JSON.stringify(event.standings)}`,
+          );
         }
       },
       (code, message) => {
@@ -69,7 +71,8 @@ export function HomeScreen(): React.JSX.Element {
           <Text style={styles.subtitle}>Players:</Text>
           {roomPlayers.map((p) => (
             <Text key={p.seat} style={styles.playerRow}>
-              Seat {p.seat}: {p.uid}{p.forfeited ? " (left)" : ""}
+              Seat {p.seat}: {p.uid}
+              {p.forfeited ? " (left)" : ""}
             </Text>
           ))}
           <Button
@@ -88,7 +91,9 @@ export function HomeScreen(): React.JSX.Element {
             />
             <Button
               title="Join"
-              onPress={() => void wrap(async () => GameSession.joinRoom(roomId))}
+              onPress={() =>
+                void wrap(async () => GameSession.joinRoom(roomId))
+              }
             />
           </View>
           <Button
@@ -120,5 +125,10 @@ const styles = StyleSheet.create({
   },
   lobby: { gap: 8, marginTop: 12 },
   lobbyTitle: { fontSize: 18, fontWeight: "bold", marginBottom: 4 },
-  playerRow: { fontSize: 16, paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: "#eee" },
+  playerRow: {
+    fontSize: 16,
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: "#eee",
+  },
 });

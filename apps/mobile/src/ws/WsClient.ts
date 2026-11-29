@@ -4,7 +4,6 @@
  * and exposes send/onMessage for room + gameplay actions.
  * Server is authoritative: client never chooses dice, moves, or results.
  */
-import { useAuth } from "../auth/AuthContext";
 
 export type WsMessageHandler = (data: string) => void;
 

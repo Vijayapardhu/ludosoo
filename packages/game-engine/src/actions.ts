@@ -19,7 +19,8 @@ export const MAX_ROLL = 6;
 export interface RollAction {
   readonly type: "ROLL";
   readonly seat: number;
-  readonly roll: number; // server-generated; engine validates range, never generates
+  /** Dice value 1-6. Server-provided; engine validates range, never generates. */
+  readonly roll?: number;
   readonly seq?: number; // if provided must equal state.matchSequence (stale rejection)
   readonly actionId?: string; // recorded by caller; server dedups (Sprint 3); engine checks seq
 }
@@ -166,7 +167,12 @@ export function applyRoll(
   if (turnErr) return turnErr;
 
   const roll = action.roll;
-  if (!Number.isInteger(roll) || roll < MIN_ROLL || roll > MAX_ROLL)
+  if (
+    roll === undefined ||
+    !Number.isInteger(roll) ||
+    roll < MIN_ROLL ||
+    roll > MAX_ROLL
+  )
     return err(
       "INVALID_ACTION",
       `roll must be integer ${MIN_ROLL}..${MAX_ROLL}`,

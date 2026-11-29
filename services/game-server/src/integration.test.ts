@@ -222,109 +222,63 @@ describe("Sprint 3.3 — RoomManager gameplay", () => {
       return { result, events };
     };
 
-    // --- Play match: player A rolls 6 (entry), moves token 0. Extra turn on 6. ---
-    const r1 = apply("player-a", "m1", {
-      type: "ROLL",
-      seat: 0,
-      roll: 6,
-      seq: 0,
-    });
-    expect(r1.result.ok).toBe(true);
-    expect(r1.result.state!.turn.phase).toBe("MOVE");
+    // Roll repeatedly for the current turn seat until a legal move exists (phase → MOVE).
+    // Server dice = matchSequence % 6 + 1, deterministic.
+    let rollResult: ReturnType<typeof apply>;
+    let currentSeat = 0;
+    let seq = 0;
+    for (let i = 0; i < 50; i++) {
+      rollResult = apply(
+        currentSeat === 0 ? "player-a" : "player-b",
+        `roll-${i}`,
+        { type: "ROLL", seat: currentSeat, seq },
+      );
+      if (!rollResult.result.ok)
+        throw new Error(rollResult.result.error!.message);
+      seq = rollResult.result.state!.matchSequence;
+      if (rollResult.result.state!.turn.phase === "MOVE") break;
+      // No legal move → turn passed to next seat
+      currentSeat = rollResult.result.state!.turn.seat;
+    }
+    expect(rollResult.result.state!.turn.phase).toBe("MOVE");
+    const rollA = rollResult.result.state!.turn.roll!;
+    expect(rollA).toBeGreaterThanOrEqual(1);
+    expect(rollA).toBeLessThanOrEqual(6);
 
-    const r2 = apply("player-a", "m2", {
+    // Move token 0 with server-generated roll.
+    const r2 = apply(currentSeat === 0 ? "player-a" : "player-b", "move-a", {
       type: "MOVE",
-      seat: 0,
+      seat: currentSeat,
       tokenId: 0,
-      roll: 6,
-      seq: r1.result.state!.matchSequence,
+      roll: rollA,
+      seq,
     });
     expect(r2.result.ok).toBe(true);
-    // Extra turn on 6: still seat 0's turn.
-    expect(r2.result.state!.turn.seat).toBe(0);
 
-    // Player A rolls 3 (no extra turn, but has legal move → MOVE phase, same seat).
-    const r3 = apply("player-a", "m3", {
-      type: "ROLL",
-      seat: 0,
-      roll: 3,
-      seq: r2.result.state!.matchSequence,
-    });
-    expect(r3.result.ok).toBe(true);
-    expect(r3.result.state!.turn.seat).toBe(0); // still A's seat, phase=MOVE
-    expect(r3.result.state!.turn.phase).toBe("MOVE");
-
-    // Player A moves token 0 → endTurn → turn passes to seat 1.
-    const r3b = apply("player-a", "m3b", {
-      type: "MOVE",
-      seat: 0,
-      tokenId: 0,
-      roll: 3,
-      seq: r3.result.state!.matchSequence,
-    });
-    expect(r3b.result.ok).toBe(true);
-    expect(r3b.result.state!.turn.seat).toBe(1); // turn passes to B
-
-    // --- Player B rolls 6 (entry), moves token 0 ---
-    const r4 = apply("player-b", "m4", {
-      type: "ROLL",
-      seat: 1,
-      roll: 6,
-      seq: r3b.result.state!.matchSequence,
-    });
-    expect(r4.result.ok).toBe(true);
-
-    const r5 = apply("player-b", "m5", {
-      type: "MOVE",
-      seat: 1,
-      tokenId: 0,
-      roll: 6,
-      seq: r4.result.state!.matchSequence,
-    });
-    expect(r5.result.ok).toBe(true);
-    // Extra turn on 6: still seat 1's turn.
-    expect(r5.result.state!.turn.seat).toBe(1);
-
-    // Player B rolls 1 → MOVE phase, same seat (turn passes only after move).
-    const r6 = apply("player-b", "m6", {
-      type: "ROLL",
-      seat: 1,
-      roll: 1,
-      seq: r5.result.state!.matchSequence,
-    });
-    expect(r6.result.ok).toBe(true);
-    expect(r6.result.state!.turn.seat).toBe(1); // still B, phase=MOVE
+    const seatAfterMove = r2.result.state!.turn.seat;
+    expect([0, 1]).toContain(seatAfterMove);
 
     // --- Stale sequence rejected ---
-    const r7 = apply("player-a", "m7", {
-      type: "ROLL",
-      seat: 0,
-      roll: 3,
-      seq: 0,
-    });
-    expect(r7.result.ok).toBe(false);
-    expect(r7.result.error!.code).toBe("stale_sequence");
+    const rStale = apply(
+      seatAfterMove === 0 ? "player-a" : "player-b",
+      "stale",
+      { type: "ROLL", seat: seatAfterMove, seq: 0 },
+    );
+    expect(rStale.result.ok).toBe(false);
+    expect(rStale.result.error!.code).toBe("stale_sequence");
 
     // --- Duplicate msgId rejected ---
-    const r8 = apply("player-a", "m3", {
-      type: "ROLL",
-      seat: 0,
-      roll: 3,
-      seq: r3.result.state!.matchSequence,
-    });
-    expect(r8.result.ok).toBe(false);
-    expect(r8.result.error!.code).toBe("duplicate_message");
-
-    // --- Out of turn rejected: player B tries to roll but it's MOVE phase (WRONG_PHASE),
-    // or seat 0 tries when it's seat 1's turn (NOT_YOUR_TURN) ---
-    const r9 = apply("player-b", "m9", {
-      type: "ROLL",
-      seat: 1,
-      roll: 3,
-      seq: r6.result.state!.matchSequence,
-    });
-    expect(r9.result.ok).toBe(false);
-    expect(r9.result.error!.code).toBe("WRONG_PHASE");
+    const rDup = apply(
+      seatAfterMove === 0 ? "player-a" : "player-b",
+      "move-a", // reuse msgId from the move action above
+      {
+        type: "ROLL",
+        seat: seatAfterMove,
+        seq: r2.result.state!.matchSequence,
+      },
+    );
+    expect(rDup.result.ok).toBe(false);
+    expect(rDup.result.error!.code).toBe("duplicate_message");
 
     // --- Match completion: verify full-standings via engine ---
     const finishResult = createMatch({

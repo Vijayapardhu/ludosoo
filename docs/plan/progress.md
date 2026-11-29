@@ -240,6 +240,20 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ---
 
+## 2026-11-30 · Phase 4 — Sprint 4.2 — Room lobby and invitations
+
+- **Status:** `DONE`
+- **Implementation:**
+  - `apps/mobile/src/ws/GameSession.ts` — added `currentRoomState` tracking, `getRoomState()`, `getRoomPlayers()` getters for lobby UI.
+  - `apps/mobile/src/screens/HomeScreen.tsx` — room lobby showing room ID, player list (seat + uid + left status), leave room button; match.end event → status message; invite = room ID displayed for sharing.
+- **Verification:** mobile typecheck clean.
+- **Acceptance gate:**
+  - ✅ Private room flow UI (create/join/leave + player list).
+  - ✅ Invite = room ID displayed for sharing.
+  - ✅ Error/status messages displayed clearly.
+
+---
+
 ## 2026-11-30 — Phase 2 — Sprint 2.3 — Presence + notifications (RTDB + FCM, NO Cloud Functions)
 
 - **Status:** `DONE` — gate met: RTDB presence node + deny-default rules; server-side FCM sender with failure isolation; unit tests; real-device FCM delivery verified twice on ZA222MJKMJ; presence heartbeat (AppState→RTDB) wired in mobile AuthContext.
