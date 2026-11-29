@@ -132,3 +132,24 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 - **Verification (actual):** `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run format`, `npm run format:check`. **Engine 32/32**; **full 38/38**; clean. Two honest fixes observed: `TS6133` unused `ruleset`; `prefer-const`. **No Firebase/multi-client/on-device.**
 - **Commit/PR:** branch `sprint-1.2-dice-turns-legal-moves`; commit pending. 
 
+
+
+---
+
+## 2026-11-30 · Phase 1 · Sprint 1.3 — Captures, finish, and extended modes
+
+- **Status:** `DONE` (gate: all approved rulesets pass; no duplicated board logic; recorded sequence reproduces same transitions). **Phase 1 complete.**
+- **Objective:** capture; safe squares; home-path + token finishing; win + `full-standings`; extended 6/8; deterministic replay. **Depends on 1.1/1.2.**
+- **Implementation:**
+  - `standings.ts` `recordFinish`, `playerFinished`, `isMatchComplete`, `finalStandings`, `finalizeMatch`, `applyForfeit`. `matchEndMode='full-standings'`. win=all 4 finished. ordering=finish order; forfeited removed + ranked last (ADR-0005 documented interpretation).
+  - `applyMove` (actions.ts) now: **capture** landing shared non-safe square → all opponent tokens→base; **safe squares** no capture; **home/finish**; recordFinish + finalize; **no extra turn if match completed**.
+  - `safeSquares(ruleset, playerCount)` occupied starts + stars. classic 4p `{0,8,13,21,26,34,39,47}`; extended 2N. 
+  - **safe square sets** correct; capture not on safe/home; own stacking allowed.
+  - `replay.ts` `replay` + `replayForfeit` deterministic ordered replay; `geometry.ts` `validateRulesetGeometry`. 
+  - **extended `extended-6p-v1` + `extended-8p-v1` wired** (already data in 1.1) + tested; **no duplicated board logic**.
+  - occupancy/capture legality folded in.
+- **Ordering reconciliation retained:** 1.2 movement + 1.3 capture/safe/win split. **NOT** claiming networked match; no Firebase. 
+- **Failures observed + fixed (not hidden):** `readonly Player[]`/`MatchState` assignability; `safeSquares`/`recordFinish` import missed (PowerShell `-replace` single/double quote); my geometry `trackLength==sector*n` wrongly failed **classic N=2** (classic always standard 4p track=52; split classic vs `radial-sector-13`); leftover broken test `toBe(false)` + undefined `getL/getTotal`; my replay test had invalid trailing `SKIP` after no-legal-move advance; `prefer-const`/`no-unused-vars`. **No test weakened.** 
+- **Verification (actual):** `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run format`, `npm run format:check`. **Engine 46/46**; **full 52/52**; clean. **No Firebase/multi-client/on-device.**
+- **Commit/PR:** branch `sprint-1.3-captures-finish-extended`; commit `cb21523`. 
+
