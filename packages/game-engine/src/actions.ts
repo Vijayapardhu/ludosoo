@@ -10,7 +10,8 @@ import {
   type TurnPhase,
 } from "./types.js";
 import { err, type EngineResult } from "./errors.js";
-import { getRuleset, type Ruleset } from "./ruleset.js";
+import { getRuleset, safeSquares, type Ruleset } from "./ruleset.js";
+import { finalizeMatch, isMatchComplete, recordFinish } from "./standings.js";
 
 export const MIN_ROLL = 1;
 export const MAX_ROLL = 6;
@@ -239,25 +240,53 @@ export function applyMove(
       return err("ILLEGAL_MOVE", "overshoot finish");
   }
 
-  const newPlayers = withPlayer(state, action.seat, (p) => ({
+  let newPlayers = withPlayer(state, action.seat, (p) => ({
     ...p,
     tokens: p.tokens.map((t) =>
       t.id === action.tokenId ? { ...t, progress: newProgress } : t,
     ),
   }));
-  // NOTE Sprint 1.3: capture + safe squares + win/placement applied here.
+
+  // Sprint 1.3: capture + safe squares. Landing on shared non-safe square occupied by opponent(s) -> capture to base.
+  const landing = landingSquare(state, action.seat, newProgress);
+  if (
+    landing !== null &&
+    !safeSquares(ruleset, state.playerCount).includes(landing)
+  ) {
+    newPlayers = newPlayers.map((p) =>
+      p.seat === action.seat
+        ? p
+        : {
+            ...p,
+            tokens: p.tokens.map((t) =>
+              tokenTrackSquare(state, p, t.progress) === landing
+                ? { ...t, progress: BASE_PROGRESS }
+                : t,
+            ),
+          },
+    );
+  }
+
+  // Sprint 1.3: finishing token recorded; match ends under full-standings.
+  const movedState: MatchState = { ...state, players: newPlayers };
+  const finishedState =
+    newProgress >= ruleset.totalDistance
+      ? recordFinish(movedState, action.seat)
+      : movedState;
 
   const rolledSix = roll === ruleset.entryRoll;
   const consecutive = state.turn.consecutiveSixes; // already counted at applyRoll
   const seq = state.matchSequence + 1;
 
-  if (rolledSix && ruleset.extraTurn.onSix) {
+  const completed = isMatchComplete(finishedState);
+  const base = finalizeMatch(finishedState);
+
+  if (rolledSix && ruleset.extraTurn.onSix && !completed) {
     // extra turn: same seat, back to ROLL, consecutive count preserved within this turn
     return {
       ok: true,
       value: {
-        ...state,
-        players: newPlayers,
+        ...base,
         matchSequence: seq,
         turn: {
           seat: action.seat,
@@ -270,7 +299,7 @@ export function applyMove(
   }
   return {
     ok: true,
-    value: { ...endTurn({ ...state, players: newPlayers }, action.seat, seq) },
+    value: { ...endTurn(base, action.seat, seq) },
   };
 }
 
@@ -289,6 +318,18 @@ export function applySkip(
     ok: true,
     value: endTurn(state, action.seat, state.matchSequence + 1),
   };
+}
+
+/** Shared-track square a token at `progress` would occupy for `seat`, or null if base/home/finished. */
+function landingSquare(
+  state: MatchState,
+  seat: number,
+  progress: number,
+): number | null {
+  const ruleset = rulesetFor(state);
+  if (progress < 0 || progress >= ruleset.trackLength) return null;
+  const start = ruleset.startSquares[seat] ?? 0;
+  return (start + progress) % ruleset.trackLength;
 }
 
 function endTurn(state: MatchState, seat: number, seq: number): MatchState {
