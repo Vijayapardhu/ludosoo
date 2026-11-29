@@ -19,6 +19,7 @@ let eventListener: EventListener | null = null;
 let errorListener: ErrorListener | null = null;
 let currentUid: string | null = null;
 let currentRoomId: string | null = null;
+let currentRoomState: any = null; // latest MatchState from server
 
 export const GameSession = {
   init: (
@@ -38,6 +39,7 @@ export const GameSession = {
             currentUid = (msg as any).uid;
             break;
           case "room.state":
+            currentRoomState = (msg as any).state;
             stateListener?.((msg as any).state);
             break;
           case "action.result":
@@ -47,6 +49,7 @@ export const GameSession = {
                 (msg as any).error?.message ?? "action failed",
               );
             } else if ((msg as any).state) {
+              currentRoomState = (msg as any).state;
               stateListener?.((msg as any).state);
             }
             break;
@@ -168,4 +171,11 @@ export const GameSession = {
   isConnected: (): boolean => WsClient.isConnected(),
   getUid: (): string | null => currentUid,
   getRoomId: (): string | null => currentRoomId,
+  getRoomState: (): any => currentRoomState,
+  getRoomPlayers: (): Array<{ seat: number; uid: string; forfeited: boolean }> =>
+    currentRoomState?.players?.map((p: any) => ({
+      seat: p.seat,
+      uid: p.id,
+      forfeited: !!p.forfeited,
+    })) ?? [],
 };
