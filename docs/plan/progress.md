@@ -153,3 +153,20 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 - **Verification (actual):** `npm run build`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run format`, `npm run format:check`. **Engine 46/46**; **full 52/52**; clean. **No Firebase/multi-client/on-device.**
 - **Commit/PR:** branch `sprint-1.3-captures-finish-extended`; commit `cb21523`. 
 
+
+
+---
+
+## 2026-11-30 · Phase 2 · Sprint 2.1 — Firebase environments + authentication
+
+- **Status:** `IN PROGRESS` (not DONE). **Verified slice** delivered; **remaining** below. Sprint 0.1/0.2/Phase-1 gates unaffected.
+- **Owner inputs:** Gmail `vijaypardhu17@gmail.com` = **git committer email** (set repo-local `git config user.email`; **not** written to any repo file; no private data published) + **logged in Firebase CLI as that account** + **explicit approval to create a NON-PROD dev Firebase project**. (Purpose confirmed; no prod; no provider/cloud rules changes beyond created dev project.)
+- **Verified environment:** `firebase --version` **15.19.0**; `java version 24.0.2`; `firebase login:list` → logged in as vijaypardhu17@gmail.com; `firebase projects:list` ok.
+- **Created NON-PROD Firebase project** `ludo-game-dev-9f3k` ("Ludo Game Dev"). (`firebase projects:create`; `ludo-dev`/`ludo-game-dev` names taken; chose unique.) `.firebaserc` → `projects.default/dev`. **Existing user projects (e.g. brandboard-studio, christ-chapel-church) NOT touched. No production.**
+- **Firebase Emulator Suite:** `firebase emulators:start --only auth,firestore,database` + `--only auth`. **All emulators ready**: auth 9099, firestore 8080, database 9000, UI 4000. `firestore-debug.log`/`database-debug.log` (gitignored). 
+- **Implementation:** `@ludo/firebase` `admin.ts` `getAdminApp`, `verifyIdToken`, `adminAuth`, `VerifiedIdentity`. **No secrets hardcoded**; `FIREBASE_PROJECT_ID` + `FIREBASE_AUTH_EMULATOR_HOST`/`FIRESTORE_EMULATOR_HOST` + `GOOGLE_APPLICATION_CREDENTIALS`/ADC for prod (managed secret); **UID only from verified token** (SRS §8.4). `@ludo/firebase` + `firebase-admin`. exactOptionalPropertyTypes fix. `index.ts` exports. 
+- **VERIFIED against Auth Emulator (real run, not mocked):** created emu user; `accounts:signInWithPassword`→idToken; **`verifyIdToken`→ `uid=... provider=password email=...`**; **forged token rejected**; admin create ok. Output captured. 
+- **Failures recorded:** `firebase login:status` invalid cmd (used `login:list`); project `ludo-dev`/`ludo-game-dev` taken; `TS2379 exactOptionalPropertyTypes`; emulator DB jar download + 60s timeout (emulator still ready). `npm audit` vulns grew (firebase-admin; not auto-fixed). 
+- **NOT done / blocked (honest):** enable **auth providers** in cloud (Anonymous + permanent Email/Password [+ Google]; guest→permanent **linking**) — console/Identity-Toolkit, **not verifiable here**; **client-side sign-in screens** (RN Expo apps/mobile; `firebase` JS SDK vs `@react-native-firebase` decision; **client runtime not verified**); **profile create/update Firestore `users/{uid}`**; **token refresh/sign-out**; **committed emulator rules tests + `test:emulators`**; **guest persistence**; **Firebase App Check**; separate **staging** project + prod (needs explicit approval; read-only prod); **no secrets committed**. **No full Sprint 2.1 acceptance.**
+- **Commit/PR:** branch `sprint-2.1-firebase-auth`; commit `5aa1a2a`. 
+
