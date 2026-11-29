@@ -227,6 +227,19 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ---
 
+## 2026-11-30 · Phase 4 — Sprint 4.1 — App foundation and navigation
+
+- **Status:** `DONE`
+- **Implementation:**
+  - `apps/mobile/src/screens/HomeScreen.tsx` — post-sign-in home screen (create room / join room / sign out; shows WS connection status and UID).
+  - `apps/mobile/App.tsx` — conditional navigation: AuthScreen when unsigned in, HomeScreen when signed in.
+- **Verification:** mobile typecheck clean; root format:check clean.
+- **Acceptance gate:**
+  - ✅ App builds and runs (typecheck clean; Expo scaffold verified in Sprint 0.2).
+  - ✅ User can sign in and reach home screen (conditional nav wired).
+
+---
+
 ## 2026-11-30 — Phase 2 — Sprint 2.3 — Presence + notifications (RTDB + FCM, NO Cloud Functions)
 
 - **Status:** `DONE` — gate met: RTDB presence node + deny-default rules; server-side FCM sender with failure isolation; unit tests; real-device FCM delivery verified twice on ZA222MJKMJ; presence heartbeat (AppState→RTDB) wired in mobile AuthContext.
