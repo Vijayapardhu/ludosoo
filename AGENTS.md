@@ -9,7 +9,7 @@ Monorepo (approved plan §3). Server-authoritative. **Firebase = identity + dura
 - `packages/protocol` — shared message schemas/versioning; strict types.
 - `packages/firebase`, `packages/config`, `packages/ui`.
 - `services/game-server` — authoritative WS; verifies Firebase ID tokens (Admin SDK); UID from token only; validates+orders actions; room membership; sequence numbers/action IDs; rejects duplicate/stale/out-of-turn; turn timers; trusted persistence; not built yet.
-- `services/functions` — trusted non-latency workflows; notifications; result processing.
+- `services/functions` — **NOT on Firebase Spark (no Cloud Functions); trusted workflows -> `@ludo/game-server`** (ADR-0011); empty scaffold.
 - `apps/mobile` (RN+Expo), `apps/web` (Next.js optional), `apps/admin`.
 - `firebase/` rules + indexes. `docs/` plan/architecture/decisions/rulesets/protocol/testing/runbooks.
 

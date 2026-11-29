@@ -180,3 +180,15 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 - **Sprint 2.2 status:** `IN PROGRESS`→honest partial. **Implemented + verified:** `firebase/firestore.rules` **deny-by-default + explicit minimal grants** (users own-read/create/update-subset/no-delete; friendRequests; friendships; rooms; matches; matchResults; matchSnapshots; **no client write authoritative; member-only reads; no secrets; non-sensitive rooms**); **`@firebase/rules-unit-testing`** `npm run test:emulators` → **6/6** (+Sprint2.1 2 = was; now 6 incl. rules 4); `firestore.indexes.json`; `docs/architecture/firebase-data-model.md`; schema/version fields. **Not done:** friend Cloud Functions; retention/account-deletion NOT implemented (**ADR-0010 draft approved; refine later**; users.delete=false); **indexes not verified against real queries/Firestore; rules not deployed to cloud**; RTDB presence (2.3). **Recorded my own transient port-conflict + my `Select-String` pipeline exit + my accidental Prettier-on-`android/` (ignored + `.prettierignore`) + PowerShell `\`n`, then green.** 
 - **No production; no cloud rules deploy; no secrets.**
 
+
+
+---
+
+## 2026-11-30 · Sprint 2.2 completion attempt — **Firebase Spark (free) → NO Cloud Functions** + indexed-query verification
+
+- **CONSTRAINT (owner reminder, honest, not silent):** **Firebase FREE tier = Spark; no Cloud Functions** (needs Blaze; not chosen; no production). Approved plan lists Cloud Functions; **documented deviation ADR-0011.** **Trusted workflows → authoritative `@ludo/game-server`** (Node+Admin; trusted; free-hostable): friend accept/reject/remove, room lifecycle+expiry, result validation + **idempotent** persistence + stats, snapshots, **FCM triggers (FCM free on Spark; notifications never block gameplay)**, retention/account-deletion scheduling. `services/functions` empty scaffold **not deployed on Spark**. **Spark keeps Auth + Firestore + RTDB + Hosting + App Check + FCM; deny-default rules; no client authoritative writes; no secrets.**
+- **Sprint 2.2 tasks honestly:** friend **Cloud Functions NOT applicable** (no CF; friend model+rules done; **friend trusted ops + friend service = Sprint 7 + authoritative server**, NOT CF). 
+- **"Required queries run with declared indexes":** added `packages/firebase/src/firestore-queries.emulator.test.ts`; `npm run test:emulators` → **8/8 (3 files)**; verified query shapes + ordering + `firestore.indexes.json`. **HONEST CAVEAT: emulator does NOT enforce composite-index requirements; not verified on real Spark Firestore; indexes NOT deployed to cloud; rules NOT deployed; no cloud changes.**
+- **Sprint 2.2 schemas:** users/friendRequests/friendships/rooms/matches/matchResults/matchSnapshots + **schemaVersion/resultVersion/rulesetVersion**; non-sensitive rooms; no secrets; **retention/account-deletion NOT implemented** (ADR-0010 draft approved; refine later; `users.delete=false`).
+- **No Cloud Functions. No production. No secrets.** 
+
