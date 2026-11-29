@@ -4,4 +4,5 @@
  */
 export const FIREBASE_PACKAGE = "@ludo/firebase" as const;
 export * from "./admin.js";
-export * from "./profile.js"; // server-side Firebase Admin (Sprint 2.1); client SDK + Firestore/RTDB -> 2.2/2.3
+export * from "./profile.js";
+export * from "./auth-provider.js"; // server-side Firebase Admin (Sprint 2.1); client SDK + Firestore/RTDB -> 2.2/2.3
