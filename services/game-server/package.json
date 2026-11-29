@@ -12,12 +12,13 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@ludo/config": "*"
+    "@ludo/config": "*",
+    "firebase-admin": "^13.10.0"
   },
   "devDependencies": {
-    "typescript": "^5.6.3",
-    "vitest": "^2.1.9",
+    "@types/node": "^22.10.2",
     "eslint": "^9.15.0",
-    "@types/node": "^22.10.2"
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.9"
   }
 }

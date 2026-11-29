@@ -38,6 +38,11 @@
         }
       ],
       "@react-native-google-signin/google-signin"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d10e62cd-0242-46a1-974d00dcf729"
+      }
+    }
   }
 }

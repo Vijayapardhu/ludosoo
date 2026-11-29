@@ -1,4 +1,2 @@
-import { startServer } from "./server.js";
-
-// Fail fast on invalid environment (packages/config validation).
-startServer();
+export { buildServer, startServer } from "./server.js";
+export { sendNotification } from "./notifications.js";
