@@ -64,6 +64,14 @@ interface CreateRoomInput {
 export class RoomManager {
   private rooms = new Map<string, RoomInternal>();
 
+  /** Simple 6-digit room ID for user convenience (unique within this process). */
+  private genRoomId(): string {
+    for (;;) {
+      const id = String(Math.floor(100000 + Math.random() * 900000));
+      if (!this.rooms.has(id)) return id;
+    }
+  }
+
   createRoom(
     input: CreateRoomInput,
   ): RoomCreated | { ok: false; error: string } {
@@ -81,7 +89,7 @@ export class RoomManager {
     });
     if (!result.ok) return { ok: false, error: result.error.message };
 
-    const roomId = `room_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const roomId = this.genRoomId();
     const matchState = result.value;
     const timer: TurnTimer = {
       timeoutMs: ruleset.turnTimeoutMs,
@@ -139,13 +147,23 @@ export class RoomManager {
   ): RoomJoined | { ok: false; error: string } {
     const room = this.rooms.get(roomId);
     if (!room) return { ok: false, error: "room_not_found" };
-    const maxPlayers = room.ruleset.playerCounts[0] ?? 0;
+    const maxPlayers = room.matchState.playerCount;
     if (room.members.size >= maxPlayers)
       return { ok: false, error: "room_full" };
     if (room.members.has(uid)) return { ok: false, error: "already_in_room" };
 
     const seat = room.members.size;
     this.addMember(room, uid, send, seat);
+    // Replace placeholder with the real uid so match state reflects occupied seat.
+    const placeholder = `__placeholder_${seat}__`;
+    if (room.matchState.players.some((p) => p.id === placeholder)) {
+      room.matchState = {
+        ...room.matchState,
+        players: room.matchState.players.map((p) =>
+          p.seat === seat ? { ...p, id: uid } : p,
+        ),
+      };
+    }
     return {
       type: "room.joined",
       roomId,

@@ -211,12 +211,15 @@ export const GameSession = {
     (
       (currentRoomState?.players as Array<{
         seat: number;
-        uid: string;
+        id?: string;
+        uid?: string;
         forfeited: boolean;
       }>) ?? []
     ).map((p) => ({
       seat: p.seat,
-      uid: p.uid,
+      uid: (p.id ?? p.uid)?.startsWith("__placeholder")
+        ? "not occupied"
+        : (p.id ?? p.uid ?? "not occupied"),
       forfeited: !!p.forfeited,
     })),
 };

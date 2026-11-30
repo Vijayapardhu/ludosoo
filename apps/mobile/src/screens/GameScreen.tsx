@@ -15,7 +15,7 @@ type Token = { id: number; progress: number };
 
 type Player = {
   seat: number;
-  uid: string;
+  id: string;
   tokens: Token[];
   forfeited: boolean;
 };
@@ -35,6 +35,10 @@ type MatchState = {
 };
 
 const CELL = 34;
+
+function isOccupied(id?: string | null): boolean {
+  return !!id && !id.startsWith("__placeholder");
+}
 
 export function GameScreen(): React.JSX.Element {
   const { user, signOut } = useAuth();
@@ -72,7 +76,7 @@ export function GameScreen(): React.JSX.Element {
 
   useEffect(() => {
     if (!matchState || !ruleset) return;
-    const seat = matchState.players.find((p) => p.uid === uid)?.seat;
+    const seat = matchState.players.find((p) => p.id === uid)?.seat;
     setMyTurn(
       seat !== undefined &&
         matchState.turn.seat === seat &&
@@ -114,7 +118,7 @@ export function GameScreen(): React.JSX.Element {
   const handleRoll = () => {
     if (!matchState || !myTurn) return;
     const seat = matchState.players.find(
-      (p) => p.uid === GameSession.getUid(),
+      (p) => p.id === GameSession.getUid(),
     )!.seat;
     GameSession.roll(seat, matchState.matchSequence);
     setSelectedToken(null);
@@ -128,7 +132,7 @@ export function GameScreen(): React.JSX.Element {
   const handleMove = () => {
     if (!matchState || selectedToken === null || !myTurn) return;
     const seat = matchState.players.find(
-      (p) => p.uid === GameSession.getUid(),
+      (p) => p.id === GameSession.getUid(),
     )!.seat;
     GameSession.move(
       seat,
@@ -149,7 +153,7 @@ export function GameScreen(): React.JSX.Element {
     );
   }
 
-  const mySeat = matchState.players.find((p) => p.uid === uid)?.seat;
+  const mySeat = matchState.players.find((p) => p.id === uid)?.seat;
   const currentPlayer = matchState.players[matchState.turn.seat];
   const trackLength = ruleset.trackLength;
   const starOffset = 8;
@@ -174,7 +178,7 @@ export function GameScreen(): React.JSX.Element {
         </Text>
         {status ? <Text style={styles.error}>{status}</Text> : null}
         <Text style={styles.muted}>
-          {`Turn: Seat ${matchState.turn.seat} (${currentPlayer.uid}) — ${
+          {`Turn: Seat ${matchState.turn.seat} (${currentPlayer?.id ?? "not occupied"}) — ${
             matchState.turn.phase === "ROLL" ? "Roll dice" : "Move token"
           }`}
         </Text>
@@ -187,7 +191,7 @@ export function GameScreen(): React.JSX.Element {
         {matchState.players.map((p) => (
           <View key={p.seat} style={styles.playerCard}>
             <Text style={styles.playerName}>
-              Seat {p.seat}: {p.uid}
+              Seat {p.seat}: {isOccupied(p.id) ? p.id : "not occupied"}
             </Text>
             {p.forfeited && <Text style={styles.forfeited}> (left)</Text>}
             <View style={styles.tokensRow}>
