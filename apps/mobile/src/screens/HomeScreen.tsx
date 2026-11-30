@@ -232,13 +232,17 @@ export function HomeScreen({
             activeOpacity={1}
             onPress={() => setShowJoinCreateSheet(false)}
           />
-          <Animated.View style={{ transform: [{ translateY: sheetAnim }] }}>
+          <Animated.View
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              transform: [{ translateY: sheetAnim }],
+            }}
+          >
             <View
               style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                bottom: 0,
                 backgroundColor: "#1D52C9",
                 borderTopWidth: S(3),
                 borderTopColor: palette.gold,
