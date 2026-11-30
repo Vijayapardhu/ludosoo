@@ -233,7 +233,7 @@ function TokenImpl({
         onPress={onPress}
         disabled={!legal || !onPress}
         style={{ flex: 1 }}
-        hitSlop={4}
+        hitSlop={12}
         testID={testID}
       >
         <TokenArt color={color} darkColor={darkColor} />
