@@ -203,10 +203,21 @@ export function HomeScreen({
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(0,0,0,0.55)",
             zIndex: 999,
           }}
         >
+          <TouchableOpacity
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: "rgba(0,0,0,0.55)",
+            }}
+            activeOpacity={1}
+            onPress={() => setShowJoinCreateSheet(false)}
+          />
           <View
             style={{
               position: "absolute",
@@ -249,7 +260,16 @@ export function HomeScreen({
                 borderRadius: S(6),
               }}
             >
-              <Text>FRIENDS</Text>
+              <Text
+                style={{
+                  fontFamily: "LilitaOne_400Regular",
+                  fontSize: S(22),
+                  color: "#fff",
+                  letterSpacing: S(1),
+                }}
+              >
+                FRIENDS
+              </Text>
             </View>
             {/* Segment control */}
             <View
@@ -489,36 +509,91 @@ export function HomeScreen({
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
-                      gap: S(8),
-                      paddingVertical: S(8),
-                      borderRadius: S(12),
+                      gap: S(12),
+                      paddingVertical: S(12),
+                      paddingHorizontal: S(12),
+                      borderRadius: S(14),
                       borderWidth: S(2),
                       borderColor: teamUp ? palette.gold : "#7FA4F5",
                       backgroundColor: teamUp ? "#F5B82E" : "#173F9E",
+                      shadowColor: "#000",
+                      shadowOffset: { width: 0, height: S(3) },
+                      shadowOpacity: 1,
+                      shadowRadius: 0,
                     }}
                     onPress={() => setTeamUp(!teamUp)}
                   >
-                    <Svg
-                      width={S(20)}
-                      height={S(20)}
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={teamUp ? "#fff" : "#7FA4F5"}
-                      strokeWidth={2}
-                    >
-                      <Rect x="3" y="11" width="18" height="10" rx="2" />
-                      <Rect x="7" y="7" width="10" height="10" rx="2" />
-                      <Path d="M7 11v10M7 21v-4M17 11v10M17 21v-4" />
-                    </Svg>
-                    <Text
+                    {/* Icon badge */}
+                    <View
                       style={{
-                        fontFamily: "LilitaOne_400Regular",
-                        fontSize: S(14),
-                        color: teamUp ? "#fff" : "#B9CBF5",
+                        width: S(44),
+                        height: S(44),
+                        borderRadius: S(12),
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: teamUp ? "#2B1A00" : "#0A1F57",
+                        borderWidth: S(2),
+                        borderColor: teamUp ? "#fff3c4" : "#7FA4F5",
                       }}
                     >
-                      Team Up
-                    </Text>
+                      <Svg
+                        width={S(24)}
+                        height={S(24)}
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke={teamUp ? palette.gold : "#7FA4F5"}
+                        strokeWidth={2}
+                      >
+                        <Circle cx="9" cy="8" r="3" />
+                        <Circle cx="17" cy="9" r="2.5" />
+                        <Path d="M3 20c0-4 3-6 6-6s6 2 6 6M15 14c3 0 6 1 6 5" />
+                      </Svg>
+                    </View>
+                    {/* Label */}
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontFamily: "LilitaOne_400Regular",
+                          fontSize: S(16),
+                          color: teamUp ? "#2B1A00" : "#fff",
+                        }}
+                      >
+                        Team Up
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: S(11),
+                          fontWeight: "700",
+                          color: teamUp ? "#2B1A00" : "#B9CBF5",
+                          marginTop: S(2),
+                        }}
+                      >
+                        {teamUp ? "Play in teams" : "Free-for-all"}
+                      </Text>
+                    </View>
+                    {/* Toggle switch */}
+                    <View
+                      style={{
+                        width: S(52),
+                        height: S(30),
+                        borderRadius: S(15),
+                        backgroundColor: teamUp ? "#2B1A00" : "#0A1F57",
+                        borderWidth: S(2),
+                        borderColor: teamUp ? "#fff3c4" : "#7FA4F5",
+                        padding: S(2),
+                        justifyContent: "center",
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: S(22),
+                          height: S(22),
+                          borderRadius: S(11),
+                          backgroundColor: teamUp ? palette.gold : "#B9CBF5",
+                          alignSelf: teamUp ? "flex-end" : "flex-start",
+                        }}
+                      />
+                    </View>
                   </TouchableOpacity>
                 </View>
                 <TouchableOpacity
