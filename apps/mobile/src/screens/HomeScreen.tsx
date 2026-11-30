@@ -26,15 +26,41 @@ import { DevPanel } from "../components/DevPanel";
 type RulesetOption = {
   readonly value: string;
   readonly label: string;
+  readonly description: string;
   readonly playerCounts: readonly number[];
 };
 
 const RULESETS: readonly RulesetOption[] = [
-  { value: "classic-v1", label: "Classic (2-4p)", playerCounts: [2, 3, 4] },
-  { value: "extended-6p-v1", label: "Extended 6p", playerCounts: [6] },
-  { value: "extended-8p-v1", label: "Extended 8p", playerCounts: [8] },
-  { value: "extended-5p-on-6p", label: "5p on 6p board", playerCounts: [5] },
-  { value: "extended-7p-on-8p", label: "7p on 8p board", playerCounts: [7] },
+  {
+    value: "classic-v1",
+    label: "Classic",
+    description: "2-4 players, traditional board",
+    playerCounts: [2, 3, 4],
+  },
+  {
+    value: "extended-6p-v1",
+    label: "Extended 6p",
+    description: "6 players, hexagonal board",
+    playerCounts: [6],
+  },
+  {
+    value: "extended-8p-v1",
+    label: "Extended 8p",
+    description: "8 players, octagonal board",
+    playerCounts: [8],
+  },
+  {
+    value: "extended-5p-on-6p",
+    label: "5 on 6p",
+    description: "5 players on 6p board",
+    playerCounts: [5],
+  },
+  {
+    value: "extended-7p-on-8p",
+    label: "7 on 8p",
+    description: "7 players on 8p board",
+    playerCounts: [7],
+  },
 ];
 
 export function HomeScreen(): React.JSX.Element {
@@ -119,18 +145,22 @@ export function HomeScreen(): React.JSX.Element {
 
       {!inRoom ? (
         <>
-          <Text style={styles.sectionLabel}>Ruleset:</Text>
-          <View style={styles.rulesetRow}>
+          <Text style={styles.sectionLabel}>Choose Mode:</Text>
+          <View style={styles.rulesetGrid}>
             {RULESETS.map((r) => (
               <TouchableOpacity
                 key={r.value}
                 style={[
-                  styles.rulesetBtn,
-                  selectedRuleset === r.value && styles.rulesetBtnActive,
+                  styles.rulesetCard,
+                  selectedRuleset === r.value && styles.rulesetCardActive,
                 ]}
-                onPress={() => setSelectedRuleset(r.value)}
+                onPress={() => {
+                  setSelectedRuleset(r.value);
+                  setPlayerCount(r.playerCounts[0]);
+                }}
               >
-                <Text style={styles.rulesetBtnText}>{r.label}</Text>
+                <Text style={styles.rulesetCardTitle}>{r.label}</Text>
+                <Text style={styles.rulesetCardDesc}>{r.description}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -255,6 +285,26 @@ const styles = StyleSheet.create({
     borderColor: "#1565c0",
   },
   rulesetBtnText: { fontSize: 14 },
+  rulesetGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 8,
+  },
+  rulesetCard: {
+    width: "48%",
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: "#1E2740",
+    borderWidth: 1,
+    borderColor: "#333",
+  },
+  rulesetCardActive: {
+    borderColor: "#FF6B35",
+    backgroundColor: "#2A1F1A",
+  },
+  rulesetCardTitle: { color: "#fff", fontSize: 14, fontWeight: "700" },
+  rulesetCardDesc: { color: "#B0BEC5", fontSize: 11, marginTop: 2 },
   lobby: { gap: 8, marginTop: 12 },
   lobbyTitle: { fontSize: 18, fontWeight: "bold", marginBottom: 4 },
   playerRow: {
