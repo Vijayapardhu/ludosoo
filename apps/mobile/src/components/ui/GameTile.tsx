@@ -73,8 +73,8 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   iconWrap: {
-    width: 46,
-    height: 46,
+    width: 26,
+    height: 26,
     alignItems: "center",
     justifyContent: "center",
   },

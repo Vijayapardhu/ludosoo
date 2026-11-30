@@ -385,3 +385,23 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 - **EAS:** `eas-cli` installed; `eas init` linked project `d10e62cd-0242-46a1-974d00dcf729` into `app.json`. EAS build/submit deferred (needs owner approval; no production).
 - **No Cloud Functions. No production. No secrets committed.**
 
+---
+
+## 2026-11-30 · Phase 4 — Mobile UI Fix Sprint (Home screen)
+
+- **Status:** `IN PROGRESS` — fixes applied to HomeScreen + GameTile; build deployed to ZA222MJKMJ; awaiting user visual verification.
+- **Changes:**
+  - Removed Daily Puzzle tile (was never in MODES; confirmed absent via grep).
+  - Fixed bottom nav: Friends tab now shows "Friends coming soon" toast (was non-functional).
+  - Fixed notifications icon: shows "Notifications coming soon" toast (was non-functional).
+  - Grid icons smaller: `iconWrap` 32×32 → 26×26 in `GameTile.tsx`.
+  - Pass N Play: `wide: true` tile spans full width below 2-col grid.
+  - Removed Inventory tab (never existed in nav).
+  - Added toast system for "coming soon" feedback on locked modes.
+  - Decided: max 6 players in UI (no 8p tile). Team modes: 4 (2v2) / 6 (3v3) only.
+- **Build:** `npx expo run:android` BUILD SUCCESSFUL; APK installed on ZA222MJKMJ; Metro bundled 690 modules; FCM token logged.
+- **WS:** adb reverse tcp:3000 tcp:3000 set; game-server running on port 3000 (`/health` ok).
+- **Screenshots:** `current_screen.png` + `home_screen.png` pulled from device.
+- **Full gate:** `npm run typecheck -w @ludo/mobile` clean; root build/typecheck/lint/test/format:check — GATE_OK.
+- **DECISIONS.md** created with coming-soon sprint plan (UI-A through UI-E).
+

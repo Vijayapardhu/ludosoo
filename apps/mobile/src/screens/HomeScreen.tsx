@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
 } from "react-native";
 import { useAuth } from "../auth/AuthContext";
@@ -12,10 +11,11 @@ import { GameSession } from "../ws/GameSession";
 import { ScreenBackground } from "../components/ScreenBackground";
 import { GameButton } from "../components/ui/GameButton";
 import { GameTile } from "../components/ui/GameTile";
+import { Toast } from "../components/ui/Toast";
 import { Avatar } from "../components/ui/Avatar";
 import { DevPanel } from "../components/DevPanel";
 import { colors, spacing, radii, typography } from "../theme";
-import Svg, { Path, Circle, Rect, G } from "react-native-svg";
+import Svg, { Path, Circle, Rect } from "react-native-svg";
 
 type Mode = {
   key: string;
@@ -38,7 +38,7 @@ const MODES: Mode[] = [
   {
     key: "team",
     label: "TEAM UP",
-    desc: "2 friends + 2 online, or 4 friends",
+    desc: "2v2 / 3v3 / 4v4",
     icon: "team",
     locked: true,
     badge: "SOON",
@@ -63,14 +63,6 @@ const MODES: Mode[] = [
     label: "PASS N PLAY",
     desc: "One device · 2-6 players",
     icon: "phones",
-    locked: true,
-    badge: "SOON",
-  },
-  {
-    key: "puzzle",
-    label: "DAILY PUZZLE",
-    desc: "Find the best move. New every day.",
-    icon: "puzzle",
     locked: true,
     badge: "SOON",
     wide: true,
@@ -172,19 +164,43 @@ function Icon({ name }: { name: string }) {
   );
 }
 
-export function HomeScreen({ onPlay }: { onPlay?: () => void }): React.JSX.Element {
+export function HomeScreen({
+  onPlay,
+  onProfile,
+}: {
+  onPlay?: () => void;
+  onProfile?: () => void;
+}): React.JSX.Element {
   const { user, isGuest } = useAuth();
+  const [toast, setToast] = useState<{ message: string; kind: "info" | "success" | "error" | "warn" } | null>(null);
+
+  const showToast = (message: string, kind: "info" | "success" | "error" | "warn" = "info") => {
+    setToast({ message, kind });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   const onTilePress = (key: string) => {
     if (key === "friends") {
       onPlay?.();
     } else {
-      // Coming soon
+      showToast(`${key === "passnplay" ? "PASS N PLAY" : key.toUpperCase()} coming soon`, "info");
     }
+  };
+
+  const onNotificationsPress = () => {
+    showToast("Notifications coming soon", "info");
   };
 
   return (
     <ScreenBackground>
+      {toast && (
+        <Toast
+          message={toast.message}
+          kind={toast.kind}
+          visible
+          onHide={() => setToast(null)}
+        />
+      )}
       <View style={styles.root}>
         {/* Top bar */}
         <View style={styles.topBar}>
@@ -197,7 +213,7 @@ export function HomeScreen({ onPlay }: { onPlay?: () => void }): React.JSX.Eleme
               <View style={styles.xpFill} />
             </View>
           </View>
-          <View style={styles.iconBtn}>
+          <TouchableOpacity style={styles.iconBtn} onPress={onNotificationsPress}>
             <Svg
               width={22}
               height={22}
@@ -209,8 +225,8 @@ export function HomeScreen({ onPlay }: { onPlay?: () => void }): React.JSX.Eleme
               <Rect x="3" y="5" width="18" height="14" rx="2" />
               <Path d="M3 7l9 7 9-7" />
             </Svg>
-          </View>
-          <View style={styles.iconBtn}>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.iconBtn} onPress={() => {}}>
             <Svg
               width={22}
               height={22}
@@ -222,7 +238,7 @@ export function HomeScreen({ onPlay }: { onPlay?: () => void }): React.JSX.Eleme
               <Circle cx="12" cy="12" r="3" />
               <Path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
             </Svg>
-          </View>
+          </TouchableOpacity>
         </View>
 
         {/* Logo */}
@@ -243,7 +259,7 @@ export function HomeScreen({ onPlay }: { onPlay?: () => void }): React.JSX.Eleme
           <Text style={styles.tagline}>Fair dice. Real strategy.</Text>
         </View>
 
-        {/* Tiles */}
+        {/* Tiles — narrow tiles in 2-col grid, wide tiles span full width below */}
         <View style={styles.tilesGrid}>
           {MODES.filter((m) => !m.wide).map((m) => (
             <GameTile
@@ -292,6 +308,48 @@ export function HomeScreen({ onPlay }: { onPlay?: () => void }): React.JSX.Eleme
           fcmToken={null}
           wsConnected={GameSession.isConnected()}
         />
+
+        {/* Bottom tab bar */}
+        <View style={styles.tabBar}>
+          {[
+            { label: "Home", active: true, icon: "home" },
+            { label: "Friends", active: false, icon: "friends" },
+            { label: "Profile", active: false, icon: "profile" },
+          ].map((t) => (
+            <TouchableOpacity
+              key={t.label}
+              style={styles.tabItem}
+              onPress={
+                t.label === "Profile"
+                  ? onProfile
+                  : t.label === "Friends"
+                    ? () => showToast("Friends coming soon", "info")
+                    : undefined
+              }
+            >
+              <Svg
+                width={24}
+                height={24}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke={t.active ? colors.gold : colors.text.muted}
+                strokeWidth={2}
+              >
+                {t.icon === "home" && (
+                  <Path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+                )}
+                {t.icon === "friends" && <Circle cx="9" cy="8" r="3" />}
+                {t.icon === "inv" && <Path d="M3 8l9-5 9 5v8l-9 5-9-5z" />}
+                {t.icon === "profile" && <Circle cx="12" cy="8" r="4" />}
+              </Svg>
+              <Text
+                style={[styles.tabLabel, t.active && styles.tabLabelActive]}
+              >
+                {t.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
     </ScreenBackground>
   );
@@ -394,4 +452,23 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontFamily: "Nunito_800ExtraBold",
   },
+  tabBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 84,
+    backgroundColor: colors.blueDeeper,
+    borderTopWidth: 3,
+    borderTopColor: colors.gold,
+    flexDirection: "row",
+  },
+  tabItem: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3 },
+  tabLabel: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.text.muted,
+    fontFamily: "Nunito_800ExtraBold",
+  },
+  tabLabelActive: { color: colors.gold },
 });

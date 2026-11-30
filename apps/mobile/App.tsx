@@ -8,10 +8,12 @@ import { Loader } from "./src/components/ui/Loader";
 import { AuthScreen } from "./src/auth/AuthScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { GameScreen } from "./src/screens/GameScreen";
+import { ProfileScreen } from "./src/screens/ProfileScreen";
 
 function AppInner() {
   const { initializing, user } = useAuth();
   const [showGame, setShowGame] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   if (initializing) {
     return (
       <ScreenBackground>
@@ -21,7 +23,14 @@ function AppInner() {
   }
   if (!user) return <AuthScreen />;
   if (showGame) return <GameScreen onLeave={() => setShowGame(false)} />;
-  return <HomeScreen onPlay={() => setShowGame(true)} />;
+  if (showProfile)
+    return <ProfileScreen onBack={() => setShowProfile(false)} />;
+  return (
+    <HomeScreen
+      onPlay={() => setShowGame(true)}
+      onProfile={() => setShowProfile(true)}
+    />
+  );
 }
 
 export default function App() {
