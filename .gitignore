@@ -43,3 +43,8 @@ Thumbs.db
 *.log
 
 dist-web/
+
+# Device verification artifacts (screenshots & UI dumps)
+*.png
+ui_*.xml
+docs/screens/
