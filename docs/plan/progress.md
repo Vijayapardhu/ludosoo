@@ -431,4 +431,17 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
   - Root gate: `npm run build` OK; `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (23 + 3 + 1 + 46 + 1 tests passed); `npm run format:check` OK.
   - Device verification: physical device ZA222MJKMJ (screenshots v2_s1/v2_s2 pulled in prior slice) + emulator Medium_Phone_API_36 — app installs, launches, runs v2 Home screen, no crash/Fatal exception; Metro from `apps/mobile` on :8081, game-server on :3000 (`/health` ok), adb reverse tcp:8081/tcp:3000 active.
 - **DECISIONS.md** updated: design-reference redesign entry; FRIENDS tile superseded by the gold hero.
+### Premium game screen (Pass N Play) - 2026-12-01
 
+- **Problem:** the premium game screen was authored with eact-native-svg; on this RN 0.88/Fabric build SVG shapes paint nothing, so the board area rendered black and no tokens/dice were visible on device.
+- **Fix (engine untouched):** visual layer rebuilt with plain views + xpo-linear-gradient.
+  - src/components/game/LudoBoardPlate.tsx - metallic frame, four gradient territory bases (white bays with 4 slots each), 52 track cells with drawn safe-square sparkles, 5-cell colour home lanes, four-quadrant centre home with gold hub, specular sheen.
+  - src/components/game/Token.tsx - glossy 3D dome token (ground shadow, metallic rim, dome shading, speculars, legal/selected rings), pruned to views only; hitSlop 12.
+  - src/components/game/Dice.tsx - ivory die with pip views; roll/shake animation retained.
+  - src/components/game/GameBackground.tsx - navy gradient, checker motif, board glow, vignette.
+  - src/components/game/GameBoard.tsx - plate + animated token stack; GameEffects.tsx bursts are views.
+  - Seat palette aligned to classic corners (red TL, green TR, yellow BR, blue BL) in PassNPlayScreen/PassNPlayGame.
+- **Verification:** 
+pm run typecheck -w @ludo/mobile, 
+pm run lint, prettier clean. Emulator Medium_Phone_API_36: board renders (territories/lanes/centre/tokens/dice/panels), dice tap rolls, Choose a token -> token leaves base onto its start square, turn advances (Player 1->2->3->4), no FATAL/TypeError in logcat. Screenshot: C:\ludo\game_premium.png.
+- **Still open:** the remaining screens (Home/Friends/Profile/Lobby) keep their existing artboard design; the premium navy treatment is applied to the game surface only. Native xpo run:android still fails at bundling in this environment (Metro serves the JS bundle; app verified with the installed dev APK).

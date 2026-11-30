@@ -4,6 +4,16 @@ All notable changes. Semantic-ish versioning per package later. `Unreleased` unt
 
 ## Unreleased
 
+### Premium game screen rebuilt without SVG (2026-12-01)
+- `react-native-svg` shapes painted nothing on this RN/Fabric build, so the premium Pass N Play screen rendered a black board. The visual layer is now plain React Native views + `expo-linear-gradient`:
+  - `components/game/LudoBoardPlate.tsx` - 15x15 plate: metallic frame, gradient territory bases with white token bays, 52-cell track, drawn safe-square sparkles, 5-cell colour home lanes, four-quadrant centre home with gold hub and plate sheen.
+  - `components/game/Token.tsx` - glossy 3D dome token (ground shadow, metallic rim, dome shading, speculars) replacing the SVG pin; `hitSlop` 12 for tap tolerance.
+  - `components/game/Dice.tsx` - ivory die with pips as views, roll/shake animation kept.
+  - `components/game/GameBackground.tsx` - navy gradient, checker motif, board glow, vignette.
+  - `components/game/GameBoard.tsx` stacks plate + animated tokens; `GameEffects.tsx` bursts are views.
+- Seat palette order aligned to the classic board corners: red TL, green TR, yellow BR, blue BL.
+- Verified on emulator-5554: bases/lanes/centre/tokens/dice/panels render; dice tap rolls, `choose a token` -> token leaves base onto its start square, turn advances.
+
 ### Pass N Play bottom drawer + offline mode entry (2026-12-01)
 - Home `PASS N PLAY` tile now opens a bottom drawer styled like the Play-with-Friends sheet (Quick default / Team Up; players 2–6, Team Up limited to 4 or 6) and no longer shows a `SOON` badge.
 - `CONTINUE` goes straight to the lobby step (names + seat colours → `START` → board); `Resume saved game` keeps the saved-games step reachable.
