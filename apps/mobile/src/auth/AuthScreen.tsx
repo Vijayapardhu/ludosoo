@@ -156,7 +156,6 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
                   borderColor: "#7FA4F5",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: S(8),
                   paddingHorizontal: S(20),
                   shadowColor: "#0B2670",
                   shadowOffset: { width: 0, height: S(4) },
@@ -247,7 +246,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
               }}
             >
               <View
-                style={{ flex: 1, height: S(2), backgroundColor: "#4F7BE0" }}
+                style={{ flex: 0.4, height: S(2), backgroundColor: "#4F7BE0" }}
               />
               <Text
                 style={{
@@ -259,7 +258,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
                 or
               </Text>
               <View
-                style={{ flex: 1, height: S(2), backgroundColor: "#4F7BE0" }}
+                style={{ flex: 0.4, height: S(2), backgroundColor: "#4F7BE0" }}
               />
             </View>
 
