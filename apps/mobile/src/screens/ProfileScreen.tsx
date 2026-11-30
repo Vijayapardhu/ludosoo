@@ -10,6 +10,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useAuth } from "../auth/AuthContext";
 import { colors, spacing, radii, typography } from "../theme";
+import { BottomNav } from "../components/BottomNav";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -71,10 +72,17 @@ const STAT_ROWS: StatRow[] = [
 
 export function ProfileScreen({
   onBack,
+  onHome,
+  onFriends,
+  onProfile,
 }: {
   onBack: () => void;
+  onHome?: () => void;
+  onFriends?: () => void;
+  onProfile?: () => void;
 }): React.ReactNode {
   const { user, signOut } = useAuth();
+  void onBack;
 
   return (
     <View style={styles.root}>
@@ -193,18 +201,12 @@ export function ProfileScreen({
           </TouchableOpacity>
         </View>
       </View>
-      <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-        <Svg
-          width={30}
-          height={30}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="#2B1A00"
-          strokeWidth={3}
-        >
-          <Path d="M10 6l-6 6 6 6M4 12h10a6 6 0 0 1 6 6" />
-        </Svg>
-      </TouchableOpacity>
+      <BottomNav
+        active="profile"
+        onHome={onHome}
+        onFriends={onFriends}
+        onProfile={onProfile}
+      />
     </View>
   );
 }

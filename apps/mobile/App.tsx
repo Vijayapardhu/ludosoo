@@ -93,9 +93,10 @@ function AppInner() {
       setShowResult(false);
       return true;
     };
-    (BackHandler as any).addEventListener("hardwareBackPress", onBack);
-    return () =>
-      (BackHandler as any).removeEventListener("hardwareBackPress", onBack);
+    const sub = BackHandler.addEventListener("hardwareBackPress", onBack);
+    return () => {
+      if (sub && typeof sub.remove === "function") sub.remove();
+    };
   }, [isHomeScreen]);
 
   if (showExitConfirm) {
@@ -192,7 +193,17 @@ function AppInner() {
   }
 
   if (showFriends) {
-    return <FriendsScreen onBack={() => setShowFriends(false)} />;
+    return (
+      <FriendsScreen
+        onBack={() => setShowFriends(false)}
+        onHome={() => setShowFriends(false)}
+        onFriends={() => setShowFriends(true)}
+        onProfile={() => {
+          setShowFriends(false);
+          setShowProfile(true);
+        }}
+      />
+    );
   }
 
   if (showTeamUp) {
@@ -219,7 +230,17 @@ function AppInner() {
     );
 
   if (showProfile)
-    return <ProfileScreen onBack={() => setShowProfile(false)} />;
+    return (
+      <ProfileScreen
+        onBack={() => setShowProfile(false)}
+        onHome={() => setShowProfile(false)}
+        onFriends={() => {
+          setShowProfile(false);
+          setShowFriends(true);
+        }}
+        onProfile={() => setShowProfile(true)}
+      />
+    );
 
   return (
     <HomeScreen
