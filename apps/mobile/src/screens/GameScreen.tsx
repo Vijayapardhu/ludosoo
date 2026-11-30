@@ -45,8 +45,10 @@ function isOccupied(id?: string | null): boolean {
 
 export function GameScreen({
   onLeave,
+  onMatchEnd,
 }: {
   onLeave?: () => void;
+  onMatchEnd?: (standings: any[]) => void;
 }): React.JSX.Element {
   const { user, signOut } = useAuth();
   const [status, setStatus] = useState<string | null>(null);
@@ -73,6 +75,7 @@ export function GameScreen({
           setStatus(
             `Match complete. Standings: ${JSON.stringify(event.standings)}`,
           );
+          onMatchEnd?.(event.standings as any[]);
         }
       },
       (code, message) => {

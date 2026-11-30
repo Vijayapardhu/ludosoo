@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { useFonts, LilitaOne_400Regular } from "@expo-google-fonts/lilita-one";
 import { Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
+import { GameSession } from "./src/ws/GameSession";
 import { ScreenBackground } from "./src/components/ScreenBackground";
 import { Loader } from "./src/components/ui/Loader";
 import { LoginScreen } from "./src/auth/AuthScreen";
@@ -12,6 +13,10 @@ import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { SplashScreen } from "./src/screens/SplashScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { ProfileSetupScreen } from "./src/screens/ProfileSetupScreen";
+import { CreateRoomScreen } from "./src/screens/CreateRoomScreen";
+import { JoinRoomScreen } from "./src/screens/JoinRoomScreen";
+import { LobbyScreen } from "./src/screens/LobbyScreen";
+import { ResultScreen } from "./src/screens/ResultScreen";
 
 function AppInner() {
   const { initializing, user } = useAuth();
@@ -19,6 +24,11 @@ function AppInner() {
   const [showProfile, setShowProfile] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showProfileSetup, setShowProfileSetup] = useState(false);
+  const [showResult, setShowResult] = useState(false);
+  const [matchResult, setMatchResult] = useState<any[]>([]);
+  const [showCreateRoom, setShowCreateRoom] = useState(false);
+  const [showJoinRoom, setShowJoinRoom] = useState(false);
+  const [showLobby, setShowLobby] = useState(false);
 
   if (initializing) {
     return <SplashScreen />;
@@ -32,12 +42,55 @@ function AppInner() {
   if (showProfileSetup) {
     return <ProfileSetupScreen onComplete={() => setShowProfileSetup(false)} />;
   }
-  if (showGame) return <GameScreen onLeave={() => setShowGame(false)} />;
+  if (showCreateRoom) {
+    return (
+      <CreateRoomScreen
+        onBack={() => setShowCreateRoom(false)}
+        onCreate={(rulesetId, playerCount) => {
+          GameSession.createRoom(rulesetId, playerCount);
+          setShowCreateRoom(false);
+          setShowLobby(true);
+        }}
+      />
+    );
+  }
+  if (showJoinRoom) {
+    return (
+      <JoinRoomScreen
+        onBack={() => setShowJoinRoom(false)}
+        onJoin={(roomId) => {
+          GameSession.joinRoom(roomId);
+          setShowJoinRoom(false);
+          setShowLobby(true);
+        }}
+      />
+    );
+  }
+  if (showLobby) {
+    return (
+      <LobbyScreen
+        onBack={() => setShowLobby(false)}
+        onStart={() => setShowGame(true)}
+      />
+    );
+  }
+  if (showResult) {
+    return <ResultScreen standings={matchResult} onRematch={() => setShowResult(false)} onHome={() => setShowResult(false)} />;
+  }
+  if (showGame) return (
+    <GameScreen
+      onLeave={() => setShowGame(false)}
+      onMatchEnd={(standings) => {
+        setMatchResult(standings);
+        setShowResult(true);
+      }}
+    />
+  );
   if (showProfile)
     return <ProfileScreen onBack={() => setShowProfile(false)} />;
   return (
     <HomeScreen
-      onPlay={() => setShowGame(true)}
+      onPlay={() => setShowCreateRoom(true)}
       onProfile={() => setShowProfile(true)}
     />
   );
