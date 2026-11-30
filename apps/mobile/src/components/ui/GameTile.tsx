@@ -11,6 +11,7 @@ type Props = {
   locked?: boolean;
   badge?: string;
   style?: object;
+  wide?: boolean;
 };
 
 export function GameTile({
@@ -20,7 +21,15 @@ export function GameTile({
   locked = false,
   badge,
   style,
+  wide = false,
 }: Props) {
+  const outerColors: [string, string] = locked
+    ? ["#B9A25A", "#B9A25A"]
+    : ["#F5B82E", "#F5B82E"];
+  const innerColors: [string, string] = locked
+    ? ["#52618A", "#2F3C61"]
+    : ["#2F6BEA", "#173F9E"];
+
   return (
     <TouchableOpacity
       activeOpacity={0.9}
@@ -28,29 +37,17 @@ export function GameTile({
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress?.();
       }}
-      style={[styles.wrap, style]}
+      style={[wide ? styles.wrapWide : styles.wrap, style]}
     >
-      <LinearGradient
-        colors={["#FFD23F", "#E6B800"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={styles.outer}
-      >
-        <LinearGradient
-          colors={["#2A3A5E", "#1A2233"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={styles.inner}
-        >
+      <LinearGradient colors={outerColors} style={styles.outer}>
+        <LinearGradient colors={innerColors} style={styles.inner}>
           <View style={styles.iconWrap}>{icon}</View>
-          <Text style={styles.label}>{label}</Text>
-          {locked && (
-            <View style={styles.lockedOverlay}>
-              <Text style={styles.lockedText}>🔒</Text>
-              {badge ? <Text style={styles.badge}>{badge}</Text> : null}
+          <Text style={styles.label}>{label.toUpperCase()}</Text>
+          {badge ? (
+            <View style={styles.soonBadge}>
+              <Text style={styles.soonText}>{badge}</Text>
             </View>
-          )}
-          {badge && !locked && <Text style={styles.badge}>{badge}</Text>}
+          ) : null}
         </LinearGradient>
       </LinearGradient>
     </TouchableOpacity>
@@ -59,44 +56,50 @@ export function GameTile({
 
 const styles = StyleSheet.create({
   wrap: { width: "48%", aspectRatio: 1, margin: 4 },
-  outer: { flex: 1, borderRadius: radii.lg, padding: 3 },
+  wrapWide: { width: "100%", height: 76, marginVertical: 4 },
+  outer: {
+    flex: 1,
+    borderRadius: 16,
+    padding: 3,
+    borderWidth: 3,
+    borderColor: "#F5B82E",
+  },
   inner: {
     flex: 1,
-    borderRadius: radii.lg - 2,
+    borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing[2],
+    gap: 4,
+    position: "relative",
   },
   iconWrap: {
-    width: 60,
-    height: 60,
+    width: 46,
+    height: 46,
     alignItems: "center",
     justifyContent: "center",
   },
   label: {
-    ...typography.button,
-    color: colors.text.primary,
-    fontSize: 14,
-    textShadowColor: "rgba(0,0,0,0.6)",
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 19,
+    color: "#fff",
+    textShadowColor: "rgba(0,0,0,0.4)",
     textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 2,
+    textShadowRadius: 0,
   },
-  lockedOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radii.lg - 2,
-    gap: 4,
+  soonBadge: {
+    position: "absolute",
+    top: -11,
+    right: -6,
+    backgroundColor: "#0A1F57",
+    borderWidth: 2,
+    borderColor: "#F5B82E",
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 1,
   },
-  lockedText: { fontSize: 24 },
-  badge: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: colors.accent,
-    backgroundColor: "rgba(0,0,0,0.6)",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radii.sm,
+  soonText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#fff",
   },
 });

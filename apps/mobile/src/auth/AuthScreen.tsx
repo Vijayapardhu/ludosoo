@@ -98,7 +98,7 @@ export function AuthScreen(): React.JSX.Element {
         />
         <GameButton
           title="Sign up"
-          variant="secondary"
+          variant="blue"
           onPress={() => void wrap(() => signUpEmail(email, password))}
         />
         <GameButton
@@ -114,7 +114,7 @@ export function AuthScreen(): React.JSX.Element {
         {isGuest ? (
           <GameButton
             title="Link email"
-            variant="secondary"
+            variant="blue"
             onPress={() => void wrap(() => linkGuestWithEmail(email, password))}
           />
         ) : null}

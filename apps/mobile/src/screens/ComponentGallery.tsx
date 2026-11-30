@@ -17,7 +17,7 @@ export function ComponentGallery() {
       <Card>
         <Text style={styles.h}>GameButton</Text>
         <GameButton title="Primary" onPress={() => setToast(true)} />
-        <GameButton title="Secondary" variant="secondary" />
+        <GameButton title="Secondary" variant="blue" />
         <GameButton title="Danger" variant="danger" />
         <GameButton title="Ghost" variant="ghost" />
         <GameButton title="Loading" loading />

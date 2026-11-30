@@ -48,6 +48,6 @@ const styles = StyleSheet.create({
   },
   frame: {
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderColor: colors.gold,
   },
 });
