@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -102,78 +102,6 @@ function ModeIcon({ mode, size }: { mode: ModeKey; size: number }) {
   );
 }
 
-type TabKey = "home" | "friends" | "inventory" | "profile";
-
-function TabIcon({
-  tab,
-  size,
-  active,
-}: {
-  tab: TabKey;
-  size: number;
-  active: boolean;
-}) {
-  const stroke = active ? palette.gold : palette.textMuted;
-  if (tab === "home") {
-    return (
-      <Svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={stroke}
-        strokeWidth={2}
-      >
-        <Path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
-      </Svg>
-    );
-  }
-  if (tab === "friends") {
-    return (
-      <Svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={stroke}
-        strokeWidth={2}
-      >
-        <Circle cx="9" cy="8" r="3" />
-        <Circle cx="17" cy="9" r="2.5" />
-        <Path d="M3 20c0-4 3-6 6-6s6 2 6 6M15 14c3 0 6 1 6 5" />
-      </Svg>
-    );
-  }
-  if (tab === "inventory") {
-    return (
-      <Svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={stroke}
-        strokeWidth={2}
-      >
-        <Path d="M3 8l9-5 9 5v8l-9 5-9-5z" />
-        <Path d="M3 8l9 5 9-5M12 13v8" />
-      </Svg>
-    );
-  }
-  return (
-    <Svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={stroke}
-      strokeWidth={2}
-    >
-      <Circle cx="12" cy="8" r="4" />
-      <Path d="M4 21c0-5 4-7 8-7s8 2 8 7" />
-    </Svg>
-  );
-}
-
 type Props = {
   onCreateRoom?: (rulesetId: string, playerCount: number) => void;
   onJoinRoom?: (roomId: string) => void;
@@ -185,7 +113,8 @@ type Props = {
 };
 
 export function HomeScreen({
-  onPlay,
+  onCreateRoom,
+  onJoinRoom,
   onProfile,
   onSettings,
   onFriends,
@@ -204,198 +133,6 @@ export function HomeScreen({
   const [playerCount, setPlayerCount] = useState(4);
   const [teamUp, setTeamUp] = useState(false);
 
-  const handleDigitPress = (digit: string) => {
-    if (code.length < 6) setCode(code + digit);
-  };
-
-  const handleBackspace = () => {
-    setCode(code.slice(0, -1));
-  };
-
-  const handlePaste = () => {
-    setPasteFocused(true);
-  };
-
-  const handleJoinPaste = async () => {
-    try {
-      const clipboardContent = await Clipboard.getString();
-      const digitsOnly = clipboardContent.replace(/\D/g, "").slice(0, 6);
-      if (digitsOnly.length === 6) {
-        setCode(digitsOnly);
-        await onJoinRoom(digitsOnly);
-      } else {
-        setCode(digitsOnly);
-      }
-    } catch {
-      showToast("Clipboard empty or not readable", "warn");
-    }
-  };
-
-  const onJoin = () => {
-    if (code.length === 6) {
-      onJoinRoom(code);
-    }
-  };
-
-  const onCreate = (rulesetId: string, playerCount: number) => {
-    onCreateRoom(rulesetId, playerCount);
-    setShowJoinCreateSheet(false);
-  };
-
-  return (
-    <GameBackground>
-      {toast && (
-        <Toast
-          message={toast.message}
-          kind={toast.kind}
-          visible
-          onHide={() => setToast(null)}
-        />
-      )}
-      
-      {/* Join/Create Sheet */}
-      {showJoinCreateSheet && (
-        <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.5)", zIndex: 999 }}>
-          <View style={{ flex: 1, backgroundColor: "#1D52C9", padding: S(16), paddingTop: S(40) }}>
-            {/* Tabs */}
-            <View style={{ flexDirection: "row", marginBottom: S(16) }}>
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={() => setActiveTab("join")}
-                style={{ flex: 1, paddingVertical: S(10), alignItems: "center", borderBottomWidth: activeTab === "join" ? S(3) : 0, borderBottomColor: palette.gold }}
-              >
-                <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(16), color: activeTab === "join" ? palette.gold : "#7FA4F5" }}>JOIN</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                activeOpacity={0.9}
-                onPress={() => setActiveTab("create")}
-                style={{ flex: 1, paddingVertical: S(10), alignItems: "center", borderBottomWidth: activeTab === "create" ? S(3) : 0, borderBottomColor: palette.gold }}
-              >
-                <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(16), color: activeTab === "create" ? palette.gold : "#7FA4F5" }}>CREATE</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* JOIN TAB */}
-            {activeTab === "join" && (
-              <View>
-                <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(14), color: "#fff", marginBottom: S(8) }}>Room Code</Text>
-                <View style={{ flexDirection: "row", gap: S(4), marginBottom: S(12) }}>
-                  <View style={{ flex: 1, height: S(64), borderRadius: S(12), borderWidth: S(2), borderColor: "#7FA4F5", alignItems: "center", justifyContent: "center" }}>
-                    <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(11), color: "#fff" }}>Code:</Text>
-                  </View>
-                  <View style={{ width: S(240), height: S(64), borderWidth: S(2), borderColor: "#7FA4F5", borderRadius: S(12), padding: S(4), alignItems: "center", justifyContent: "center" }}>
-                    <TextInput
-                      style={{ flex: 1, height: "100%", borderWidth: 1, borderColor: "#7FA4F5", borderRadius: S(8), paddingHorizontal: S(8) }}
-                      value={code}
-                      onChangeText={setCode}
-                      keyboardType="numeric"
-                      autoCapitalize="none"
-                    />
-                  </View>
-                </View>
-                <View style={{ marginTop: S(8) }}>
-                  <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(11), color: "#fff", marginBottom: S(4) }}>Paste from clipboard:</Text>
-                  <TouchableOpacity
-                    style={{ 
-                      marginTop: S(4), 
-                      alignItems: "center", 
-                      padding: S(8), 
-                      backgroundColor: "#173F9E", 
-                      borderRadius: S(12), 
-                      borderWidth: S(2), 
-                      borderColor: "#7FA4F5",
-                      shadowColor: "#000",
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.5,
-                      shadowRadius: 2
-                    }}
-                    onPress={handleJoinPaste}
-                  >
-                    <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(12), color: "#fff" }}>Paste</Text>
-                  </TouchableOpacity>
-                </View>
-                <View style={{ marginTop: S(12) }}>
-                  <TouchableOpacity
-                    style={{ 
-                      width: "100%", 
-                      height: 56, 
-                      borderRadius: 14, 
-                      backgroundColor: "#E59A0B", 
-                      borderWidth: 3, 
-                      borderColor: "#fff3c4", 
-                      alignItems: "center", 
-                      justifyContent: "center",
-                      opacity: code.length === 6 ? 1 : 0.6,
-                    }}
-                    onPress={onJoin}
-                  >
-                    <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(24), letterSpacing: 0.5, color: "#2B1A00" }}>JOIN</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-
-            {/* CREATE TAB */}
-            {activeTab === "create" && (
-              <View>
-                <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(14), color: "#fff", marginBottom: S(8) }}>Players</Text>
-                <View style={{ flexDirection: "row", gap: S(6), marginBottom: S(12) }}>
-                  {[2, 3, 4, 5, 6].map((n) => (
-                    <TouchableOpacity
-                      key={n}
-                      activeOpacity={0.9}
-                      style={{
-                        flex: 1,
-                        height: S(48),
-                        borderRadius: S(12),
-                        borderWidth: S(2),
-                        borderColor: playerCount === n ? palette.gold : "#7FA4F5",
-                        backgroundColor: playerCount === n ? "#F5B82E" : "#173F9E",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                      onPress={() => setPlayerCount(n)}
-                    >
-                      <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(14), color: playerCount === n ? "#fff" : "#B9CBF5" }}>{n}p</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                <View style={{ marginBottom: S(12) }}>
-                  <TouchableOpacity
-                    activeOpacity={0.9}
-                    style={{ flexDirection: "row", alignItems: "center", gap: S(8), paddingVertical: S(8), borderRadius: S(12), borderWidth: S(2), borderColor: teamUp ? palette.gold : "#7FA4F5", backgroundColor: teamUp ? "#F5B82E" : "#173F9E" }}
-                    onPress={() => setTeamUp(!teamUp)}
-                  >
-                    <Svg width={S(20)} height={S(20)} viewBox="0 0 24 24" fill="none" stroke={teamUp ? "#fff" : "#7FA4F5"} strokeWidth={2}>
-                      <Rect x="3" y="11" width="18" height="10" rx="2" />
-                      <Rect x="7" y="7" width="10" height="10" rx="2" />
-                      <Path d="M7 11v10M7 21v-4M17 11v10M17 21v-4" />
-                    </Svg>
-                    <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(14), color: teamUp ? "#fff" : "#B9CBF5" }}>Team Up</Text>
-                  </TouchableOpacity>
-                </View>
-                <TouchableOpacity
-                  activeOpacity={0.9}
-                  style={{ 
-                    width: "100%", 
-                    height: 56, 
-                    borderRadius: 14, 
-                    backgroundColor: "#E59A0B", 
-                    borderWidth: 3, 
-                    borderColor: "#fff3c4", 
-                    alignItems: "center", 
-                    justifyContent: "center",
-                  }}
-                  onPress={() => onCreate("classic-v1", playerCount)}
-                >
-                  <Text style={{ fontFamily: "LilitaOne_400Regular", fontSize: S(24), letterSpacing: 0.5, color: "#2B1A00" }}>CREATE</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        </View>
-      )}
-
   const showToast = (
     message: string,
     kind: "info" | "success" | "error" | "warn" = "info",
@@ -409,6 +146,33 @@ export function HomeScreen({
   const initial = name ? name.charAt(0).toUpperCase() : "P";
   const avatarColor =
     AVATAR_COLORS[avatarIndex % AVATAR_COLORS.length] ?? AVATAR_COLORS[0];
+
+  const handleJoinPaste = async () => {
+    try {
+      const clipboardContent = await Clipboard.getString();
+      const digitsOnly = clipboardContent.replace(/\D/g, "").slice(0, 6);
+      if (digitsOnly.length === 6) {
+        setCode(digitsOnly);
+        void onJoinRoom?.(digitsOnly);
+      } else {
+        setCode(digitsOnly);
+      }
+    } catch {
+      showToast("Clipboard empty or not readable", "warn");
+    }
+  };
+
+  const onJoin = () => {
+    if (code.length === 6) {
+      void onJoinRoom?.(code);
+      setShowJoinCreateSheet(false);
+    }
+  };
+
+  const onCreate = () => {
+    void onCreateRoom?.("classic-v1", playerCount);
+    setShowJoinCreateSheet(false);
+  };
 
   const onLocked = (label: string) =>
     showToast(`${label} is coming soon`, "info");
@@ -424,6 +188,335 @@ export function HomeScreen({
           visible
           onHide={() => setToast(null)}
         />
+      )}
+
+      {/* Join/Create Sheet */}
+      {showJoinCreateSheet && (
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(0,0,0,0.5)",
+            zIndex: 999,
+          }}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "#1D52C9",
+              padding: S(16),
+              paddingTop: S(40),
+            }}
+          >
+            {/* Tabs */}
+            <View
+              style={{
+                flexDirection: "row",
+                marginBottom: S(16),
+              }}
+            >
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => setActiveTab("join")}
+                style={{
+                  flex: 1,
+                  paddingVertical: S(10),
+                  alignItems: "center",
+                  borderBottomWidth: activeTab === "join" ? S(3) : 0,
+                  borderBottomColor: palette.gold,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(16),
+                    color: activeTab === "join" ? palette.gold : "#7FA4F5",
+                  }}
+                >
+                  JOIN
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => setActiveTab("create")}
+                style={{
+                  flex: 1,
+                  paddingVertical: S(10),
+                  alignItems: "center",
+                  borderBottomWidth: activeTab === "create" ? S(3) : 0,
+                  borderBottomColor: palette.gold,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(16),
+                    color: activeTab === "create" ? palette.gold : "#7FA4F5",
+                  }}
+                >
+                  CREATE
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* JOIN TAB */}
+            {activeTab === "join" && (
+              <View>
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(14),
+                    color: "#fff",
+                    marginBottom: S(8),
+                  }}
+                >
+                  Room Code
+                </Text>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    gap: S(4),
+                    marginBottom: S(12),
+                  }}
+                >
+                  <View
+                    style={{
+                      flex: 1,
+                      height: S(64),
+                      borderRadius: S(12),
+                      borderWidth: S(2),
+                      borderColor: "#7FA4F5",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: "LilitaOne_400Regular",
+                        fontSize: S(11),
+                        color: "#fff",
+                      }}
+                    >
+                      Code:
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      width: S(240),
+                      height: S(64),
+                      borderWidth: S(2),
+                      borderColor: "#7FA4F5",
+                      borderRadius: S(12),
+                      padding: S(4),
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <TextInput
+                      style={{
+                        flex: 1,
+                        height: "100%",
+                        borderWidth: 1,
+                        borderColor: "#7FA4F5",
+                        borderRadius: S(8),
+                        paddingHorizontal: S(8),
+                      }}
+                      value={code}
+                      onChangeText={setCode}
+                      keyboardType="numeric"
+                      autoCapitalize="none"
+                    />
+                  </View>
+                </View>
+                <View style={{ marginTop: S(8) }}>
+                  <Text
+                    style={{
+                      fontFamily: "LilitaOne_400Regular",
+                      fontSize: S(11),
+                      color: "#fff",
+                      marginBottom: S(4),
+                    }}
+                  >
+                    Paste from clipboard:
+                  </Text>
+                  <TouchableOpacity
+                    style={{
+                      marginTop: S(4),
+                      alignItems: "center",
+                      padding: S(8),
+                      backgroundColor: "#173F9E",
+                      borderRadius: S(12),
+                      borderWidth: S(2),
+                      borderColor: "#7FA4F5",
+                      shadowColor: "#000",
+                      shadowOffset: { width: 0, height: 2 },
+                      shadowOpacity: 0.5,
+                      shadowRadius: 2,
+                    }}
+                    onPress={handleJoinPaste}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: "LilitaOne_400Regular",
+                        fontSize: S(12),
+                        color: "#fff",
+                      }}
+                    >
+                      Paste
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                <View style={{ marginTop: S(12) }}>
+                  <TouchableOpacity
+                    style={{
+                      width: "100%",
+                      height: 56,
+                      borderRadius: 14,
+                      backgroundColor: "#E59A0B",
+                      borderWidth: 3,
+                      borderColor: "#fff3c4",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      opacity: code.length === 6 ? 1 : 0.6,
+                    }}
+                    onPress={onJoin}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: "LilitaOne_400Regular",
+                        fontSize: S(24),
+                        letterSpacing: 0.5,
+                        color: "#2B1A00",
+                      }}
+                    >
+                      JOIN
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {/* CREATE TAB */}
+            {activeTab === "create" && (
+              <View>
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(14),
+                    color: "#fff",
+                    marginBottom: S(8),
+                  }}
+                >
+                  Players
+                </Text>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    gap: S(6),
+                    marginBottom: S(12),
+                  }}
+                >
+                  {[2, 3, 4, 5, 6].map((n) => (
+                    <TouchableOpacity
+                      key={n}
+                      activeOpacity={0.9}
+                      style={{
+                        flex: 1,
+                        height: S(48),
+                        borderRadius: S(12),
+                        borderWidth: S(2),
+                        borderColor:
+                          playerCount === n ? palette.gold : "#7FA4F5",
+                        backgroundColor:
+                          playerCount === n ? "#F5B82E" : "#173F9E",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                      onPress={() => setPlayerCount(n)}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: "LilitaOne_400Regular",
+                          fontSize: S(14),
+                          color: playerCount === n ? "#fff" : "#B9CBF5",
+                        }}
+                      >
+                        {n}p
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={{ marginBottom: S(12) }}>
+                  <TouchableOpacity
+                    activeOpacity={0.9}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: S(8),
+                      paddingVertical: S(8),
+                      borderRadius: S(12),
+                      borderWidth: S(2),
+                      borderColor: teamUp ? palette.gold : "#7FA4F5",
+                      backgroundColor: teamUp ? "#F5B82E" : "#173F9E",
+                    }}
+                    onPress={() => setTeamUp(!teamUp)}
+                  >
+                    <Svg
+                      width={S(20)}
+                      height={S(20)}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke={teamUp ? "#fff" : "#7FA4F5"}
+                      strokeWidth={2}
+                    >
+                      <Rect x="3" y="11" width="18" height="10" rx="2" />
+                      <Rect x="7" y="7" width="10" height="10" rx="2" />
+                      <Path
+                        d="M7 11v10M7 21v-4M17 11v10M17 21v-4"
+                      />
+                    </Svg>
+                    <Text
+                      style={{
+                        fontFamily: "LilitaOne_400Regular",
+                        fontSize: S(14),
+                        color: teamUp ? "#fff" : "#B9CBF5",
+                      }}
+                    >
+                      Team Up
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  style={{
+                    width: "100%",
+                    height: 56,
+                    borderRadius: 14,
+                    backgroundColor: "#E59A0B",
+                    borderWidth: 3,
+                    borderColor: "#fff3c4",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                  onPress={onCreate}
+                >
+                  <Text
+                    style={{
+                      fontFamily: "LilitaOne_400Regular",
+                      fontSize: S(24),
+                      letterSpacing: 0.5,
+                      color: "#2B1A00",
+                    }}
+                  >
+                    CREATE
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </View>
       )}
 
       <ScrollView
@@ -469,8 +562,6 @@ export function HomeScreen({
               {initial}
             </Text>
           </TouchableOpacity>
-
-
 
           <TouchableOpacity
             activeOpacity={0.85}
@@ -818,9 +909,7 @@ export function HomeScreen({
                 }}
                 onPress={
                   tab.onPress ??
-                  (tab.key === "inventory"
-                    ? () => showToast("Inventory is coming soon", "info")
-                    : undefined)
+                  (() => showToast(`${tab.label} is coming soon`, "info"))
                 }
               >
                 <TabIcon tab={tab.key} size={S(28)} active={active} />
@@ -839,6 +928,61 @@ export function HomeScreen({
         </View>
       </View>
     </GameBackground>
+  );
+}
+
+function TabIcon({
+  tab,
+  size,
+  active,
+}: {
+  tab: "home" | "friends" | "profile";
+  size: number;
+  active: boolean;
+}) {
+  const stroke = active ? palette.gold : palette.textMuted;
+  if (tab === "home") {
+    return (
+      <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={stroke}
+        strokeWidth={2}
+      >
+        <Path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+      </Svg>
+    );
+  }
+  if (tab === "friends") {
+    return (
+      <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={stroke}
+        strokeWidth={2}
+      >
+        <Circle cx="9" cy="8" r="3" />
+        <Circle cx="17" cy="9" r="2.5" />
+        <Path d="M3 20c0-4 3-6 6-6s6 2 6 6M15 14c3 0 6 1 6 5" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={stroke}
+      strokeWidth={2}
+    >
+      <Circle cx="12" cy="8" r="4" />
+      <Path d="M4 21c0-5 4-7 8-7s8 2 8 7" />
+    </Svg>
   );
 }
 
