@@ -286,6 +286,18 @@ function handleCreateRoom(
   const created = result as RoomCreated;
   conn.rooms.add(created.roomId);
   safeSend(conn.ws, JSON.stringify(envelope(created, msgId)));
+  // Also send authoritative room state so client can render lobby + match.
+  const roomState = roomManager.getRoomState(created.roomId, uid);
+  if (!("state" in roomState)) return;
+  safeSend(
+    conn.ws,
+    JSON.stringify(
+      envelope(
+        { type: "room.state", roomId: created.roomId, state: roomState.state },
+        msgId,
+      ),
+    ),
+  );
 }
 
 function handleJoinRoom(conn: AuthedConn, join: JoinRoom, msgId: string): void {

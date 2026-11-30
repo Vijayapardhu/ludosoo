@@ -102,20 +102,39 @@ export function AuthProvider({
 
   // Connect to WS server and authenticate when a user signs in.
   const connectAndAuth = async (u: any) => {
-    if (wsConnected) return;
+    if (wsConnected && GameSession.isConnected()) return;
     try {
       await GameSession.connect(wsUrl);
-      const token = await getIdToken(u);
-      if (token) {
-        GameSession.authenticate(token);
-        wsConnected = true;
+      // Use passed user, fall back to currentUser.
+      const current = u ?? auth.currentUser;
+      const token = await getIdToken(current);
+      if (!token) {
+        console.warn("WS auth: no Firebase ID token");
+        return;
       }
+      GameSession.authenticate(token);
+      wsConnected = true;
     } catch (err) {
+      wsConnected = false;
       console.warn("WS connect/auth failed:", (err as Error).message);
     }
   };
 
   useEffect(() => {
+    // GameSession: init WS message handlers FIRST so `server.welcome`
+    // (→ currentUid) and match events are never missed.
+    GameSession.init(
+      (state) => {
+        console.log("Match state:", JSON.stringify(state));
+      },
+      (event) => {
+        console.log("Match event:", JSON.stringify(event));
+      },
+      (code, message) => {
+        console.error("Game error:", code, message);
+      },
+    );
+
     const unsub = onAuthStateChanged(auth, (user) => {
       setState((s) => ({
         ...s,
@@ -135,21 +154,6 @@ export function AuthProvider({
       (remoteMessage: RemoteMessage) => {
         // Foreground FCM message received — app can surface a local notification.
         console.log("FCM foreground message:", JSON.stringify(remoteMessage));
-      },
-    );
-
-    // GameSession: init WS message handlers once.
-    GameSession.init(
-      (state) => {
-        // Match state received from server — UI can update via a global store.
-        console.log("Match state:", JSON.stringify(state));
-      },
-      (event) => {
-        // Match events (turn start/end, move, capture, finish, match end).
-        console.log("Match event:", JSON.stringify(event));
-      },
-      (code, message) => {
-        console.error("Game error:", code, message);
       },
     );
 

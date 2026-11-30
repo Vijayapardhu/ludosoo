@@ -41,6 +41,21 @@ export const GameSession = {
             currentRoomState = msg.state as Record<string, unknown>;
             stateListener?.(msg.state as Record<string, unknown>);
             break;
+          case "room.created":
+            // Server sends room.state after room.created; nothing to render yet.
+            break;
+          case "room.joined":
+          case "server.reconnect": {
+            const st = msg.state as Record<string, unknown> | undefined;
+            if (st) {
+              currentRoomState = st;
+              stateListener?.(st);
+            }
+            break;
+          }
+          case "room.left":
+            currentRoomState = null;
+            break;
           case "action.result":
             if (!(msg as { ok?: boolean }).ok) {
               errorListener?.(
