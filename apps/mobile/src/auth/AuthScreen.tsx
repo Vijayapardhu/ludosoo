@@ -24,6 +24,7 @@ export function LoginScreen(): React.ReactNode {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showEmailPass, setShowEmailPass] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (initializing) return null;
@@ -113,7 +114,6 @@ export function LoginScreen(): React.ReactNode {
           <GameButton
             title="Continue with Google"
             variant="gold"
-            icon="google"
             onPress={() => void wrap(() => signInGoogle())}
           />
           <View style={styles.divider}>
@@ -129,65 +129,75 @@ export function LoginScreen(): React.ReactNode {
             onPress={() => void wrap(() => signInGuest())}
           />
 
-          {/* Secondary: Email + Password */}
-          <View style={styles.secondary}>
-            <Text style={styles.secondaryLabel}>Or sign in with email</Text>
-            <View style={styles.fieldWrap}>
-              <TextInput
-                placeholder="Email"
-                autoCapitalize="none"
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-                style={styles.fieldInput}
-                placeholderTextColor={colors.text.muted}
-              />
-            </View>
-            <View style={styles.fieldWrap}>
-              <TextInput
-                placeholder="Password"
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-                style={styles.fieldInput}
-                placeholderTextColor={colors.text.muted}
-              />
-            </View>
-            {isLogin ? (
-              <GameButton
-                title="Log in"
-                variant="blue"
-                onPress={() => void wrap(() => signInEmail(email, password))}
-              />
-            ) : (
-              <>
-                <View style={styles.fieldWrap}>
-                  <TextInput
-                    placeholder="Confirm password"
-                    secureTextEntry
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                    style={styles.fieldInput}
-                    placeholderTextColor={colors.text.muted}
-                  />
-                </View>
-                <GameButton
-                  title="Register"
-                  variant="blue"
-                  onPress={() => void wrap(() => signUpEmail(email, password))}
+          {/* Secondary: Email + Password - hidden by default */}
+          <TouchableOpacity style={styles.emailPassToggle} onPress={() => setShowEmailPass(!showEmailPass)}>
+            <Text style={[styles.emailPassLabel, showEmailPass && styles.emailPassLabelOpen]}>
+              {showEmailPass ? "Hide email sign in" : "Sign in with email"}
+            </Text>
+          </TouchableOpacity>
+
+          {showEmailPass ? (
+            <View style={styles.secondary}>
+              <Text style={styles.secondaryLabel}>
+                {isLogin ? "Log in with email" : "Register with email"}
+              </Text>
+              <View style={styles.fieldWrap}>
+                <TextInput
+                  placeholder="Email"
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  value={email}
+                  onChangeText={setEmail}
+                  style={styles.fieldInput}
+                  placeholderTextColor={colors.text.muted}
                 />
-                {isGuest ? (
+              </View>
+              <View style={styles.fieldWrap}>
+                <TextInput
+                  placeholder="Password"
+                  secureTextEntry
+                  value={password}
+                  onChangeText={setPassword}
+                  style={styles.fieldInput}
+                  placeholderTextColor={colors.text.muted}
+                />
+              </View>
+              {isLogin ? (
+                <GameButton
+                  title="Log in"
+                  variant="blue"
+                  onPress={() => void wrap(() => signInEmail(email, password))}
+                />
+              ) : (
+                <>
+                  <View style={styles.fieldWrap}>
+                    <TextInput
+                      placeholder="Confirm password"
+                      secureTextEntry
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      style={styles.fieldInput}
+                      placeholderTextColor={colors.text.muted}
+                    />
+                  </View>
                   <GameButton
-                    title="Link guest account"
-                    variant="gold"
-                    onPress={() =>
-                      void wrap(() => linkGuestWithEmail(email, password))
-                    }
+                    title="Register"
+                    variant="blue"
+                    onPress={() => void wrap(() => signUpEmail(email, password))}
                   />
-                ) : null}
-              </>
-            )}
-          </View>
+                  {isGuest ? (
+                    <GameButton
+                      title="Link guest account"
+                      variant="gold"
+                      onPress={() =>
+                        void wrap(() => linkGuestWithEmail(email, password))
+                      }
+                    />
+                  ) : null}
+                </>
+              )}
+            </View>
+          ) : null}
         </View>
       </View>
     </View>
@@ -296,6 +306,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.text.muted,
     marginHorizontal: spacing[2],
+  },
+  emailPassToggle: {
+    paddingVertical: spacing[3],
+    alignItems: "center",
+  },
+  emailPassLabel: {
+    fontFamily: "Nunito_800ExtraBold",
+    fontSize: 13,
+    color: colors.text.secondary,
+    textDecorationLine: "underline",
+  },
+  emailPassLabelOpen: {
+    color: colors.gold,
   },
   secondary: {
     marginTop: spacing[3],
