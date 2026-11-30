@@ -1,120 +1,119 @@
-import React, { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  Dimensions,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import React from "react";
+import { View, Text } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { useAuth } from "../auth/AuthContext";
-
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
+import { GameBackground } from "../components/GameBackground";
+import { palette, useDesignScale } from "../theme";
 
 const PAWN_PATH = "M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z";
 
+const PAWN_COLORS = [palette.red, palette.green, palette.yellow, palette.sky];
+
 export function SplashScreen(): React.ReactNode {
-  const { initializing } = useAuth();
-  const [mounted, setMounted] = useState(false);
+  const { s, artW, artH } = useDesignScale(true);
+  const S = (n: number) => n * s;
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted || initializing) {
-    return (
-      <View style={styles.root}>
-        <LinearGradient
-          colors={["#2A62D6", "#123C9C", "#0A2159"]}
-          start={{ x: 0.25, y: 0.05 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.pawnRow}>
-          {["#E53946", "#22A858", "#FFD21F", "#2BA3F5"].map((c, i) => (
-            <Svg key={i} width={30} height={38} viewBox="0 0 28 34">
-              <Path d={PAWN_PATH} fill={c} stroke="#fff" strokeWidth={2} />
-            </Svg>
-          ))}
-        </View>
-        <Text style={styles.logo}>LUDOSOO</Text>
-        <View style={styles.progressWrap}>
-          <View style={styles.progressTrack}>
-            <View style={styles.progressFill} />
+  return (
+    <GameBackground>
+      <View style={{ width: artW, height: artH, alignSelf: "center" }}>
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: S(300),
+            alignItems: "center",
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "center",
+              gap: S(8),
+              height: S(38),
+            }}
+          >
+            {PAWN_COLORS.map((color) => (
+              <Svg key={color} width={S(30)} height={S(38)} viewBox="0 0 28 34">
+                <Path
+                  d={PAWN_PATH}
+                  fill={color}
+                  stroke="#fff"
+                  strokeWidth={2}
+                />
+              </Svg>
+            ))}
           </View>
+          <Text
+            style={{
+              fontFamily: "LilitaOne_400Regular",
+              fontSize: S(64),
+              lineHeight: S(70),
+              letterSpacing: S(0.5),
+              color: palette.goldBright,
+              textAlign: "center",
+              textShadowColor: palette.goldShadow,
+              textShadowOffset: { width: 0, height: S(4) },
+              textShadowRadius: 0,
+            }}
+          >
+            LUDOSOO
+          </Text>
         </View>
-        <Text style={styles.loading}>Loading...</Text>
-        <Text style={styles.version}>v1.0.0</Text>
+
+        <View
+          style={{
+            position: "absolute",
+            left: S(95),
+            right: S(95),
+            top: S(470),
+            height: S(14),
+            borderRadius: S(7),
+            backgroundColor: palette.blueDeep,
+            borderWidth: S(2),
+            borderColor: palette.gold,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              width: "62%",
+              height: "100%",
+              backgroundColor: palette.gold,
+              borderRadius: S(5),
+            }}
+          />
+        </View>
+
+        <Text
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: S(496),
+            textAlign: "center",
+            fontFamily: "Nunito_800ExtraBold",
+            fontSize: S(13),
+            color: palette.textSecondary,
+          }}
+        >
+          Loading...
+        </Text>
+
+        <Text
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: S(24),
+            textAlign: "center",
+            fontFamily: "Nunito_800ExtraBold",
+            fontSize: S(12),
+            color: palette.textMuted,
+          }}
+        >
+          v1.0.0
+        </Text>
       </View>
-    );
-  }
-
-  return null;
+    </GameBackground>
+  );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  pawnRow: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 300,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logo: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    top: 420,
-    textAlign: "center",
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 64,
-    lineHeight: 64,
-    color: "#FFD34D",
-    textShadowColor: "#7A4A00",
-    textShadowOffset: { width: 0, height: 4 },
-    textShadowRadius: 0,
-  },
-  progressWrap: {
-    position: "absolute",
-    left: SCREEN_WIDTH * 0.244,
-    right: SCREEN_WIDTH * 0.244,
-    top: 470,
-    height: 14,
-  },
-  progressTrack: {
-    flex: 1,
-    borderRadius: 7,
-    backgroundColor: "#0A1F57",
-    borderWidth: 2,
-    borderColor: "#F5B82E",
-    overflow: "hidden",
-  },
-  progressFill: {
-    width: "62%",
-    height: "100%",
-    backgroundColor: "#F5B82E",
-    borderRadius: 5,
-  },
-  loading: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 580,
-    textAlign: "center",
-    fontSize: 13,
-    fontWeight: "800",
-    color: "#DCE8FF",
-  },
-  version: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 24,
-    textAlign: "center",
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#B9CBF5",
-  },
-});

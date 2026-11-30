@@ -402,6 +402,33 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 - **Build:** `npx expo run:android` BUILD SUCCESSFUL; APK installed on ZA222MJKMJ; Metro bundled 690 modules; FCM token logged.
 - **WS:** adb reverse tcp:3000 tcp:3000 set; game-server running on port 3000 (`/health` ok).
 - **Screenshots:** `current_screen.png` + `home_screen.png` pulled from device.
-- **Full gate:** `npm run typecheck -w @ludo/mobile` clean; root build/typecheck/lint/test/format:check — GATE_OK.
+- **Full gate:** `npm run typecheck -w @ludo/mobile` clean; root build/typecheck/lint/test/format:check - GATE_OK.
 - **DECISIONS.md** created with coming-soon sprint plan (UI-A through UI-E).
+
+---
+
+## 2026-11-30 - Phase 4 - UI Redesign Sprint (Splash -> Home, design reference v2)
+
+- **Status:** `IN PROGRESS` - implemented + gate green; device deploy/visual verification pending.
+- **Scope (owner):** first design phase - Splash, Onboarding, Login, Profile Setup, Home. Source: updated design export (`Ludosoo Home + Profile Design-project (2).zip`); only `Main.dc.html` (Home) changed between v1 and v2. Design screens for Join/Lobby/Game/Result/... are NOT in this phase.
+- **Root cause of the visual gap:** screens were hand-styled per-screen with raw dp values; the export pinned every element at fixed artboard coordinates (390x844) with a shared palette/typography, so nothing scaled and Home did not match.
+- **New shared primitives (design tokens, no per-screen magic numbers):**
+  - `apps/mobile/src/theme/design.ts` - `BASE_W=390`/`BASE_H=844`, `palette` (bg gradient, gold/blue, card, text, player, danger), `AVATAR_COLORS` (12).
+  - `apps/mobile/src/theme/useDesignScale.ts` - `s = width/390` (clamped 1.4) or `min(w/390, h/844)`; screens lay out in artboard units and multiply by `s`.
+  - `apps/mobile/src/components/GameBackground.tsx` - shared 3-stop gradient + 72px SVG checker overlay.
+  - `apps/mobile/src/components/ui/GameInput.tsx` - styled field (`.f`): 48dp pill, gold border, Nunito-800 text. Used by Login + Profile Setup (no raw TextInput styling).
+- **Screens rewritten to the artboard:**
+  - `SplashScreen.tsx` - pawns + LUDOSOO 64/70 + progress bar + "Loading..." + version; centred `fit` scale.
+  - `OnboardingScreen.tsx` - 3 slides (icon circle 220, 34px title, body, dots, gold CTA), `fit` scale.
+  - `auth/AuthScreen.tsx` - pawns + LUDOSOO 54, Google (white pill w/ blue G) / Guest (blue gradient) / "or" divider / "Use email" (48dp blue); Terms at the bottom. Email/password card stays hidden behind the toggle (rule #138) and is restyled to the sheet palette; split Log In / Register tabs kept. Auth logic untouched.
+  - `ProfileSetupScreen.tsx` - "CHOOSE YOUR LOOK", 12 gold-ring avatars (4x72 grid), display-name field with 3-16 char validation + inline error, Continue at the bottom; returns `{ name, avatarIndex }`.
+  - `HomeScreen.tsx` - full artboard: avatar+level+XP / inbox+settings icons; pawns + LUDOSOO 56/60 + "Fair dice. Real strategy."; "PLAY WITH FRIENDS" gold hero -> `onPlay`; `PLAY ONLINE` (ONLINE, TEAM UP) and `PLAY OFFLINE` (COMPUTER, PASS N PLAY) 2x172x112 locked tiles with SOON badges -> toast; fairness banner (shield, "Every roll is verifiable..."); fixed bottom nav Home(active)/Friends/Inventory/Profile.
+- **App wiring (`App.tsx`):** Onboarding now shows before Login once per launch (`showOnboarding` defaults true, skipped when a user exists); Profile Setup shows for accounts with no `displayName` (guest/email) and its result feeds Home's avatar initial + colour; Home still receives `onPlay` (Create Room), `onSettings`, `onFriends`. No navigation library change.
+- **Out of scope / unchanged:** server protocol, game engine, Firebase rules, auth logic, `@ludo/*` packages (UI-only sprint - rule #128).
+- **Verification (this sprint):**
+  - `npm run typecheck -w @ludo/mobile` - clean.
+  - `npx prettier --check apps/mobile` - clean.
+  - Root gate: `npm run build` OK; `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (23 + 3 + 1 + 46 + 1 tests passed); `npm run format:check` OK.
+  - Device (ZA222MJKMJ) build + screenshots: pending (recorded in the task report).
+- **DECISIONS.md** updated: design-reference redesign entry; FRIENDS tile superseded by the gold hero.
 

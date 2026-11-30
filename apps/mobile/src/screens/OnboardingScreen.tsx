@@ -1,10 +1,9 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, Dimensions, Pressable } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle, Path, Polyline } from "react-native-svg";
-import { colors } from "../theme";
-
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
+import Svg, { Circle, Path } from "react-native-svg";
+import { GameBackground } from "../components/GameBackground";
+import { palette, useDesignScale } from "../theme";
 
 const HEART_PATH =
   "M12 21s-8-5-9.5-10A5 5 0 0 1 12 7a5 5 0 0 1 9.5 4C20 16 12 21 12 21z";
@@ -40,12 +39,12 @@ const SLIDES: Slide[] = [
   },
 ];
 
-function SlideIcon({ icon }: { icon: string }) {
+function SlideIcon({ icon, size }: { icon: Slide["icon"]; size: number }) {
   if (icon === "heart") {
     return (
       <Svg
-        width="120"
-        height="120"
+        width={size}
+        height={size}
         viewBox="0 0 24 24"
         fill="none"
         stroke="#fff"
@@ -58,8 +57,8 @@ function SlideIcon({ icon }: { icon: string }) {
   if (icon === "fairness") {
     return (
       <Svg
-        width="120"
-        height="120"
+        width={size}
+        height={size}
         viewBox="0 0 24 24"
         fill="none"
         stroke="#fff"
@@ -72,8 +71,8 @@ function SlideIcon({ icon }: { icon: string }) {
   }
   return (
     <Svg
-      width="120"
-      height="120"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="#fff"
@@ -89,136 +88,173 @@ function SlideIcon({ icon }: { icon: string }) {
 type Props = { onComplete: () => void };
 
 export function OnboardingScreen({ onComplete }: Props): React.ReactNode {
+  const { s, artW, artH } = useDesignScale(true);
   const [index, setIndex] = useState(0);
-  const slide = SLIDES[index];
+  const slide = SLIDES[index] ?? SLIDES[0];
   const isLast = index === SLIDES.length - 1;
+  const S = (n: number) => n * s;
+
+  if (!slide) return null;
 
   return (
-    <View style={styles.root}>
-      <LinearGradient
-        colors={["#2A62D6", "#123C9C", "#0A2159"]}
-        start={{ x: 0.25, y: 0.05 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <Pressable style={styles.skip} onPress={onComplete}>
-        <Text style={styles.skipText}>Skip</Text>
-      </Pressable>
+    <GameBackground>
+      <View style={{ width: artW, height: artH, alignSelf: "center" }}>
+        <Pressable
+          style={{
+            position: "absolute",
+            top: S(24),
+            right: S(20),
+            padding: S(10),
+          }}
+          onPress={onComplete}
+        >
+          <Text
+            style={{
+              fontFamily: "Nunito_800ExtraBold",
+              fontSize: S(16),
+              color: palette.textSecondary,
+            }}
+          >
+            Skip
+          </Text>
+        </Pressable>
 
-      <View style={styles.iconWrap}>
-        <SlideIcon icon={slide.icon} />
+        <LinearGradient
+          colors={["#3B78F0", palette.blueDark]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={{
+            position: "absolute",
+            left: S(85),
+            top: S(150),
+            width: S(220),
+            height: S(220),
+            borderRadius: S(110),
+            borderWidth: S(5),
+            borderColor: palette.gold,
+            alignItems: "center",
+            justifyContent: "center",
+            shadowColor: palette.blueShadow,
+            shadowOffset: { width: 0, height: S(8) },
+            shadowOpacity: 1,
+            shadowRadius: 0,
+            elevation: 6,
+          }}
+        >
+          <SlideIcon icon={slide.icon} size={S(120)} />
+        </LinearGradient>
+
+        <Text
+          style={{
+            position: "absolute",
+            left: S(24),
+            right: S(24),
+            top: S(420),
+            textAlign: "center",
+            fontFamily: "LilitaOne_400Regular",
+            fontSize: S(34),
+            lineHeight: S(38),
+            letterSpacing: S(0.5),
+            color: palette.goldBright,
+            textShadowColor: palette.goldShadow,
+            textShadowOffset: { width: 0, height: S(3) },
+            textShadowRadius: 0,
+          }}
+        >
+          {slide.title}
+        </Text>
+
+        <Text
+          style={{
+            position: "absolute",
+            left: S(32),
+            right: S(32),
+            top: S(518),
+            textAlign: "center",
+            fontFamily: "Nunito_700Bold",
+            fontSize: S(16),
+            lineHeight: S(23),
+            color: palette.textSecondary,
+          }}
+        >
+          {slide.desc}
+        </Text>
+
+        <View
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: S(620),
+            flexDirection: "row",
+            justifyContent: "center",
+            gap: S(8),
+          }}
+        >
+          {SLIDES.map((_, i) => (
+            <View
+              key={i}
+              style={
+                i === index
+                  ? {
+                      width: S(26),
+                      height: S(10),
+                      borderRadius: S(5),
+                      backgroundColor: palette.gold,
+                    }
+                  : {
+                      width: S(10),
+                      height: S(10),
+                      borderRadius: S(5),
+                      backgroundColor: "#5C79C4",
+                    }
+              }
+            />
+          ))}
+        </View>
+
+        <Pressable
+          style={{
+            position: "absolute",
+            left: S(24),
+            right: S(24),
+            bottom: S(40),
+            height: S(56),
+            borderRadius: S(14),
+            borderWidth: S(3),
+            borderColor: palette.goldBorder,
+            overflow: "hidden",
+            shadowColor: palette.goldShadow,
+            shadowOffset: { width: 0, height: S(4) },
+            shadowOpacity: 1,
+            shadowRadius: 0,
+            elevation: 5,
+          }}
+          onPress={isLast ? onComplete : () => setIndex(index + 1)}
+        >
+          <LinearGradient
+            colors={[palette.goldBright, palette.goldDark]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={{
+              flex: 1,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: "LilitaOne_400Regular",
+                fontSize: S(24),
+                letterSpacing: S(0.5),
+                color: palette.goldText,
+              }}
+            >
+              {slide.cta}
+            </Text>
+          </LinearGradient>
+        </Pressable>
       </View>
-
-      <Text style={styles.title}>{slide.title}</Text>
-      <Text style={styles.desc}>{slide.desc}</Text>
-
-      <View style={styles.dots}>
-        {SLIDES.map((_, i) => (
-          <View key={i} style={[styles.dot, i === index && styles.dotActive]} />
-        ))}
-      </View>
-
-      <Pressable
-        style={[styles.cta, isLast && styles.ctaLast]}
-        onPress={isLast ? onComplete : () => setIndex(index + 1)}
-      >
-        <Text style={styles.ctaText}>{slide.cta}</Text>
-      </Pressable>
-    </View>
+    </GameBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  skip: {
-    position: "absolute",
-    top: 24,
-    right: 20,
-    padding: 10,
-  },
-  skipText: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#DCE8FF",
-  },
-  iconWrap: {
-    position: "absolute",
-    left: SCREEN_WIDTH * 0.218, // 85px on 390px width
-    top: 150,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    borderWidth: 5,
-    borderColor: "#F5B82E",
-    backgroundColor: "#173F9E",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-  },
-  title: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    top: 420,
-    textAlign: "center",
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 34,
-    lineHeight: 38,
-    color: "#FFD34D",
-    textShadowColor: "#7A4A00",
-    textShadowOffset: { width: 0, height: 3 },
-    textShadowRadius: 0,
-  },
-  desc: {
-    position: "absolute",
-    left: 32,
-    right: 32,
-    top: 518,
-    textAlign: "center",
-    fontSize: 16,
-    fontWeight: "700",
-    lineHeight: 23,
-    color: "#DCE8FF",
-  },
-  dots: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 620,
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-  },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#5C79C4" },
-  dotActive: { backgroundColor: "#F5B82E", width: 26, borderRadius: 5 },
-  cta: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    bottom: 40,
-    height: 56,
-    borderRadius: 14,
-    backgroundColor: "#E59A0B",
-    borderWidth: 3,
-    borderColor: "#fff3c4",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-  },
-  ctaLast: {
-    backgroundColor: "#E59A0B",
-    borderColor: "#fff3c4",
-  },
-  ctaText: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 24,
-    letterSpacing: 0.5,
-    color: "#2B1A00",
-  },
-});

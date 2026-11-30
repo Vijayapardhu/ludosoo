@@ -35,8 +35,10 @@ function AppInner() {
   const { initializing, user } = useAuth();
   const [showGame, setShowGame] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [showProfileSetup, setShowProfileSetup] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(true);
+  const [setupDone, setSetupDone] = useState(false);
+  const [displayName, setDisplayName] = useState<string | undefined>(undefined);
+  const [avatarIndex, setAvatarIndex] = useState(0);
   const [showResult, setShowResult] = useState(false);
   const [matchResult, setMatchResult] = useState<Standing[]>([]);
   const [showCreateRoom, setShowCreateRoom] = useState(false);
@@ -58,8 +60,17 @@ function AppInner() {
 
   if (!user) return <LoginScreen />;
 
-  if (showProfileSetup) {
-    return <ProfileSetupScreen onComplete={() => setShowProfileSetup(false)} />;
+  // New accounts (guest / email) pick an avatar + display name before the home screen.
+  if (!user.displayName && !setupDone) {
+    return (
+      <ProfileSetupScreen
+        onComplete={({ name, avatarIndex: idx }) => {
+          setDisplayName(name);
+          setAvatarIndex(idx);
+          setSetupDone(true);
+        }}
+      />
+    );
   }
 
   if (showCreateRoom) {
@@ -147,6 +158,8 @@ function AppInner() {
       onProfile={() => setShowProfile(true)}
       onSettings={() => setShowSettings(true)}
       onFriends={() => setShowFriends(true)}
+      displayName={displayName ?? user.displayName ?? undefined}
+      avatarIndex={avatarIndex}
     />
   );
 }

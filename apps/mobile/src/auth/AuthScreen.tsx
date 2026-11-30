@@ -3,33 +3,36 @@ import {
   View,
   Text,
   TouchableOpacity,
-  TextInput,
-  Image,
-  StyleSheet,
+  ScrollView,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Path } from "react-native-svg";
 import { useAuth } from "../auth/AuthContext";
 import { Toast } from "../components/ui/Toast";
-import { colors, spacing, typography, radii } from "../theme";
+import { GameInput } from "../components/ui/GameInput";
+import { GameBackground } from "../components/GameBackground";
+import { palette, useDesignScale } from "../theme";
 
-const loginCharacter = require("../../assets/images/login-character.png");
+const PAWN_PATH = "M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z";
+const PAWN_COLORS = [palette.red, palette.green, palette.yellow, palette.sky];
 
 type Mode = "login" | "register";
 
 export function LoginScreen(): React.ReactNode {
   const {
     initializing,
-    user,
-    isGuest,
     signInEmail,
     signUpEmail,
     signInGoogle,
     signInGuest,
     linkGuestWithEmail,
-    signOut,
+    isGuest,
   } = useAuth();
+  const { s, artW } = useDesignScale(true);
+  const S = (n: number) => n * s;
+
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -83,44 +86,8 @@ export function LoginScreen(): React.ReactNode {
 
   const isLogin = mode === "login";
 
-  if (user) {
-    return (
-      <View style={styles.root}>
-        <LinearGradient
-          colors={["#2A62D6", "#123C9C", "#0A2159"]}
-          start={{ x: 0.25, y: 0.05 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.loggedIn}>
-          <Image source={loginCharacter} style={styles.characterImage} />
-          <Text style={styles.logo}>LUDOSOO</Text>
-          <Text style={styles.subtitle}>Sign in to get started</Text>
-          <Text style={styles.welcome}>
-            Welcome, {isGuest ? "Guest" : (user.email ?? "Player")}
-          </Text>
-          <TouchableOpacity style={styles.btnGold} onPress={() => {}}>
-            <Text style={styles.btnGoldText}>Continue</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.btnDanger}
-            onPress={() => void signOut()}
-          >
-            <Text style={styles.btnDangerText}>Sign out</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
-
   return (
-    <View style={styles.root}>
-      <LinearGradient
-        colors={["#2A62D6", "#123C9C", "#0A2159"]}
-        start={{ x: 0.25, y: 0.05 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
+    <GameBackground>
       {toast && (
         <Toast
           message={toast.message}
@@ -131,374 +98,420 @@ export function LoginScreen(): React.ReactNode {
       )}
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "position" : "padding"}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        <View style={styles.logoWrap}>
-          <Image source={loginCharacter} style={styles.characterImage} />
-          <View style={styles.pawnRow}>
-            {["#E53946", "#22A858", "#FFD21F", "#2BA3F5"].map((c, i) => (
-              <View key={i} style={[styles.pawn, { backgroundColor: c }]} />
-            ))}
-          </View>
-          <Text style={styles.logo}>LUDOSOO</Text>
-          <Text style={styles.subtitle}>Sign in to get started</Text>
-        </View>
-
-        <View style={styles.btnContainer}>
-          <TouchableOpacity
-            style={styles.btnGold}
-            onPress={() => void wrap(() => signInGoogle())}
-          >
-            <View style={styles.btnGoldIcon}>
-              <Text style={styles.btnGoldLetter}>G</Text>
-            </View>
-            <Text style={styles.btnGoldText}>Continue with Google</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.btnBlue}
-            onPress={() => void wrap(() => signInGuest())}
-          >
-            <Text style={styles.btnBlueText}>Continue as Guest</Text>
-          </TouchableOpacity>
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
-          </View>
-          <TouchableOpacity
-            style={styles.btnBlue}
-            onPress={() => setShowEmailPass(true)}
-          >
-            <Text style={styles.btnBlueText}>Use email</Text>
-          </TouchableOpacity>
-        </View>
-
-        {showEmailPass ? (
-          <View style={styles.emailCard}>
-            <View style={styles.tabs}>
-              <TouchableOpacity
-                style={[styles.tab, isLogin && styles.tabActive]}
-                onPress={() => setMode("login")}
-              >
-                <Text
-                  style={[styles.tabLabel, isLogin && styles.tabLabelActive]}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            width: artW,
+            alignSelf: "center",
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={{ paddingTop: S(110), alignItems: "center" }}>
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "center",
+                gap: S(8),
+              }}
+            >
+              {PAWN_COLORS.map((color) => (
+                <Svg
+                  key={color}
+                  width={S(30)}
+                  height={S(38)}
+                  viewBox="0 0 28 34"
                 >
-                  Log In
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.tab, !isLogin && styles.tabActive]}
-                onPress={() => setMode("register")}
-              >
-                <Text
-                  style={[styles.tabLabel, !isLogin && styles.tabLabelActive]}
-                >
-                  Register
-                </Text>
-              </TouchableOpacity>
-            </View>
-            <View style={styles.fieldWrap}>
-              <TextInput
-                placeholder="Email"
-                autoCapitalize="none"
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-                style={styles.fieldInput}
-                placeholderTextColor={colors.text.muted}
-              />
-            </View>
-            <View style={styles.fieldWrap}>
-              <TextInput
-                placeholder="Password"
-                secureTextEntry={!showPassword}
-                value={password}
-                onChangeText={setPassword}
-                style={styles.fieldInput}
-                placeholderTextColor={colors.text.muted}
-              />
-              <TouchableOpacity
-                style={styles.eyeWrap}
-                onPress={() => setShowPassword(!showPassword)}
-              >
-                <Text style={styles.eyeText}>{showPassword ? "👁" : "🙈"}</Text>
-              </TouchableOpacity>
-            </View>
-            {isLogin ? (
-              <TouchableOpacity
-                style={styles.btnBlue}
-                onPress={() => void wrap(() => signInEmail(email, password))}
-              >
-                <Text style={styles.btnBlueText}>Sign in</Text>
-              </TouchableOpacity>
-            ) : (
-              <>
-                <View style={styles.fieldWrap}>
-                  <TextInput
-                    placeholder="Confirm password"
-                    secureTextEntry={!showConfirmPassword}
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                    style={styles.fieldInput}
-                    placeholderTextColor={colors.text.muted}
+                  <Path
+                    d={PAWN_PATH}
+                    fill={color}
+                    stroke="#fff"
+                    strokeWidth={2}
                   />
-                  <TouchableOpacity
-                    style={styles.eyeWrap}
-                    onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                  >
-                    <Text style={styles.eyeText}>
-                      {showConfirmPassword ? "👁" : "🙈"}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-                <TouchableOpacity
-                  style={styles.btnBlue}
-                  onPress={() => void wrap(() => signUpEmail(email, password))}
+                </Svg>
+              ))}
+            </View>
+            <Text
+              style={{
+                fontFamily: "LilitaOne_400Regular",
+                fontSize: S(54),
+                lineHeight: S(60),
+                letterSpacing: S(0.5),
+                color: palette.goldBright,
+                textShadowColor: "#7A4A00",
+                textShadowOffset: { width: 0, height: S(4) },
+                textShadowRadius: 0,
+              }}
+            >
+              LUDOSOO
+            </Text>
+          </View>
+
+          <View style={{ marginTop: S(193), paddingHorizontal: S(24) }}>
+            {/* Continue with Google */}
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => void wrap(() => signInGoogle())}
+              style={{
+                height: S(56),
+                borderRadius: S(14),
+                backgroundColor: "#fff",
+                borderWidth: S(3),
+                borderColor: "#fff",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: S(8),
+                shadowColor: "#8C97B5",
+                shadowOffset: { width: 0, height: S(4) },
+                shadowOpacity: 1,
+                shadowRadius: 0,
+                elevation: 5,
+              }}
+            >
+              <View
+                style={{
+                  width: S(28),
+                  height: S(28),
+                  borderRadius: S(14),
+                  backgroundColor: palette.blue,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "Nunito_800ExtraBold",
+                    fontSize: S(18),
+                    color: "#fff",
+                  }}
                 >
-                  <Text style={styles.btnBlueText}>Sign up</Text>
+                  G
+                </Text>
+              </View>
+              <Text
+                style={{
+                  fontFamily: "LilitaOne_400Regular",
+                  fontSize: S(24),
+                  letterSpacing: S(0.5),
+                  color: "#10307F",
+                }}
+              >
+                Continue with Google
+              </Text>
+            </TouchableOpacity>
+
+            {/* Continue as Guest */}
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => void wrap(() => signInGuest())}
+              style={{ marginTop: S(16) }}
+            >
+              <LinearGradient
+                colors={[palette.blue, palette.blueDark]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{
+                  height: S(56),
+                  borderRadius: S(14),
+                  borderWidth: S(2),
+                  borderColor: "#7FA4F5",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  shadowColor: "#0B2670",
+                  shadowOffset: { width: 0, height: S(4) },
+                  shadowOpacity: 1,
+                  shadowRadius: 0,
+                  elevation: 5,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(24),
+                    letterSpacing: S(0.5),
+                    color: "#fff",
+                  }}
+                >
+                  Continue as Guest
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            {/* Divider */}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: S(10),
+                marginVertical: S(22),
+              }}
+            >
+              <View
+                style={{ flex: 1, height: S(2), backgroundColor: "#4F7BE0" }}
+              />
+              <Text
+                style={{
+                  fontFamily: "Nunito_800ExtraBold",
+                  fontSize: S(13),
+                  color: palette.textMuted,
+                }}
+              >
+                or
+              </Text>
+              <View
+                style={{ flex: 1, height: S(2), backgroundColor: "#4F7BE0" }}
+              />
+            </View>
+
+            {/* Use email */}
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => setShowEmailPass((v) => !v)}
+            >
+              <LinearGradient
+                colors={[palette.blue, palette.blueDark]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{
+                  height: S(48),
+                  borderRadius: S(14),
+                  borderWidth: S(2),
+                  borderColor: "#7FA4F5",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  shadowColor: "#0B2670",
+                  shadowOffset: { width: 0, height: S(4) },
+                  shadowOpacity: 1,
+                  shadowRadius: 0,
+                  elevation: 4,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(19),
+                    letterSpacing: S(0.5),
+                    color: "#fff",
+                  }}
+                >
+                  {showEmailPass ? "Hide email" : "Use email"}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            {showEmailPass ? (
+              <LinearGradient
+                colors={[palette.cardTop, palette.cardBottom]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{
+                  marginTop: S(22),
+                  borderRadius: S(22),
+                  borderWidth: S(3),
+                  borderColor: palette.gold,
+                  padding: S(16),
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: S(8) },
+                  shadowOpacity: 0.4,
+                  shadowRadius: S(18),
+                  elevation: 8,
+                }}
+              >
+                <View style={{ flexDirection: "row", marginBottom: S(14) }}>
+                  {(["login", "register"] as const).map((m) => {
+                    const active = mode === m;
+                    return (
+                      <TouchableOpacity
+                        key={m}
+                        onPress={() => setMode(m)}
+                        style={{
+                          flex: 1,
+                          paddingVertical: S(8),
+                          alignItems: "center",
+                          borderBottomWidth: S(3),
+                          borderBottomColor: active
+                            ? palette.gold
+                            : "rgba(255,255,255,0.2)",
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: "Nunito_800ExtraBold",
+                            fontSize: S(15),
+                            color: active
+                              ? palette.textPrimary
+                              : palette.textMuted,
+                          }}
+                        >
+                          {m === "login" ? "Log In" : "Register"}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={{ gap: S(12) }}>
+                  <GameInput
+                    scale={s}
+                    placeholder="Email"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    value={email}
+                    onChangeText={setEmail}
+                  />
+
+                  <GameInput
+                    scale={s}
+                    placeholder="Password"
+                    secureTextEntry={!showPassword}
+                    value={password}
+                    onChangeText={setPassword}
+                    rightSlot={
+                      <TouchableOpacity
+                        onPress={() => setShowPassword((v) => !v)}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: "Nunito_800ExtraBold",
+                            fontSize: S(12),
+                            color: palette.textInverse,
+                          }}
+                        >
+                          {showPassword ? "Hide" : "Show"}
+                        </Text>
+                      </TouchableOpacity>
+                    }
+                  />
+
+                  {!isLogin ? (
+                    <GameInput
+                      scale={s}
+                      placeholder="Confirm password"
+                      secureTextEntry={!showConfirmPassword}
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      rightSlot={
+                        <TouchableOpacity
+                          onPress={() => setShowConfirmPassword((v) => !v)}
+                        >
+                          <Text
+                            style={{
+                              fontFamily: "Nunito_800ExtraBold",
+                              fontSize: S(12),
+                              color: palette.textInverse,
+                            }}
+                          >
+                            {showConfirmPassword ? "Hide" : "Show"}
+                          </Text>
+                        </TouchableOpacity>
+                      }
+                    />
+                  ) : null}
+                </View>
+
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={() =>
+                    void wrap(() =>
+                      isLogin
+                        ? signInEmail(email, password)
+                        : signUpEmail(email, password),
+                    )
+                  }
+                  style={{ marginTop: S(16) }}
+                >
+                  <LinearGradient
+                    colors={[palette.blue, palette.blueDark]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0, y: 1 }}
+                    style={{
+                      height: S(48),
+                      borderRadius: S(14),
+                      borderWidth: S(2),
+                      borderColor: "#7FA4F5",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: "LilitaOne_400Regular",
+                        fontSize: S(19),
+                        letterSpacing: S(0.5),
+                        color: "#fff",
+                      }}
+                    >
+                      {isLogin ? "Sign in" : "Sign up"}
+                    </Text>
+                  </LinearGradient>
                 </TouchableOpacity>
-                {isGuest ? (
+
+                {!isLogin && isGuest ? (
                   <TouchableOpacity
-                    style={styles.btnGold}
+                    activeOpacity={0.9}
                     onPress={() =>
                       void wrap(() => linkGuestWithEmail(email, password))
                     }
+                    style={{ marginTop: S(10) }}
                   >
-                    <Text style={styles.btnGoldText}>Link guest account</Text>
+                    <LinearGradient
+                      colors={[palette.goldBright, palette.goldDark]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 0, y: 1 }}
+                      style={{
+                        height: S(56),
+                        borderRadius: S(14),
+                        borderWidth: S(3),
+                        borderColor: palette.goldBorder,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: "LilitaOne_400Regular",
+                          fontSize: S(24),
+                          letterSpacing: S(0.5),
+                          color: palette.goldText,
+                        }}
+                      >
+                        Link guest account
+                      </Text>
+                    </LinearGradient>
                   </TouchableOpacity>
                 ) : null}
-              </>
-            )}
+              </LinearGradient>
+            ) : null}
           </View>
-        ) : null}
 
-        <View style={styles.terms}>
-          <Text style={styles.termsText}>
+          <View style={{ flex: 1, minHeight: S(24) }} />
+
+          <Text
+            style={{
+              marginHorizontal: S(32),
+              marginBottom: S(34),
+              textAlign: "center",
+              fontFamily: "Nunito_700Bold",
+              fontSize: S(12),
+              lineHeight: S(17),
+              color: palette.textMuted,
+            }}
+          >
             By continuing you accept the{" "}
-            <Text style={styles.termsLink}>Terms</Text> and{" "}
-            <Text style={styles.termsLink}>Privacy Policy</Text>.
+            <Text style={{ textDecorationLine: "underline" }}>Terms</Text> and{" "}
+            <Text style={{ textDecorationLine: "underline" }}>
+              Privacy Policy
+            </Text>
+            .
           </Text>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
-    </View>
+    </GameBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  logoWrap: {
-    alignItems: "center",
-    marginBottom: spacing[6],
-  },
-  characterImage: {
-    width: 160,
-    height: 160,
-    marginBottom: spacing[2],
-  },
-  pawnRow: {
-    flexDirection: "row",
-    gap: 8,
-    justifyContent: "center",
-  },
-  logo: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 56,
-    lineHeight: 60,
-    color: "#FFD34D",
-    textShadowColor: "#7A4A00",
-    textShadowOffset: { width: 0, height: 4 },
-    textShadowRadius: 0,
-    marginTop: 4,
-  },
-  subtitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: colors.text.secondary,
-    marginTop: spacing[1],
-  },
-  pawn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    marginHorizontal: 4,
-  },
-  btnContainer: {
-    paddingHorizontal: 24,
-    gap: 16,
-  },
-  btnGold: {
-    height: 56,
-    borderRadius: 14,
-    backgroundColor: "#E59A0B",
-    borderWidth: 3,
-    borderColor: "#fff3c4",
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "row",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-  },
-  btnGoldIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#2F6BEA",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 8,
-  },
-  btnGoldLetter: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "800",
-  },
-  btnGoldText: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 24,
-    letterSpacing: 0.5,
-    color: "#2B1A00",
-  },
-  btnBlue: {
-    height: 56,
-    borderRadius: 14,
-    backgroundColor: "#173F9E",
-    borderWidth: 2,
-    borderColor: "#7FA4F5",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-  },
-  btnBlueText: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 24,
-    letterSpacing: 0.5,
-    color: "#fff",
-  },
-  btnDanger: {
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: "#0A1F57",
-    borderWidth: 2,
-    borderColor: "#FF6B7A",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 10,
-  },
-  btnDangerText: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 19,
-    letterSpacing: 0.5,
-    color: "#FFB3BB",
-  },
-  divider: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 22,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 2,
-    backgroundColor: "#4F7BE0",
-  },
-  dividerText: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: "#B9CBF5",
-    marginHorizontal: 10,
-  },
-  emailCard: {
-    backgroundColor: colors.card.bg,
-    borderRadius: 22,
-    borderWidth: 3,
-    borderColor: "#F5B82E",
-    padding: 34,
-    width: "100%",
-    maxWidth: 340,
-    alignSelf: "center",
-    marginBottom: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 18,
-  },
-  tabs: {
-    flexDirection: "row",
-    marginBottom: spacing[5],
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: spacing[2],
-    borderBottomWidth: 2,
-    borderBottomColor: colors.border.subtle,
-    alignItems: "center",
-  },
-  tabActive: {
-    borderBottomColor: colors.gold,
-  },
-  tabLabel: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 15,
-    color: colors.text.muted,
-  },
-  tabLabelActive: {
-    color: colors.text.primary,
-  },
-  fieldWrap: {
-    marginBottom: spacing[3],
-    position: "relative",
-  },
-  fieldInput: {
-    backgroundColor: colors.field,
-    color: colors.text.inverse,
-    padding: spacing[3],
-    paddingRight: 44,
-    borderRadius: radii.sm,
-    fontSize: 15,
-    fontFamily: "Nunito_700Bold",
-    height: 48,
-  },
-  eyeWrap: {
-    position: "absolute",
-    right: 12,
-    top: 12,
-  },
-  eyeText: {
-    fontSize: 16,
-    color: colors.text.muted,
-  },
-  terms: {
-    position: "absolute",
-    left: 32,
-    right: 32,
-    bottom: 34,
-    textAlign: "center",
-  },
-  termsText: {
-    fontSize: 12,
-    fontWeight: "700",
-    lineHeight: 17,
-    color: "#B9CBF5",
-  },
-  termsLink: {
-    color: "#B9CBF5",
-    textDecorationLine: "underline",
-  },
-  loggedIn: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: spacing[5],
-  },
-  welcome: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 24,
-    color: colors.text.primary,
-    marginVertical: spacing[3],
-  },
-});

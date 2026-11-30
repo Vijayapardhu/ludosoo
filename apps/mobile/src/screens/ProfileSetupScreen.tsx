@@ -2,186 +2,215 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  Dimensions,
+  Pressable,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Path } from "react-native-svg";
-import { useAuth } from "../auth/AuthContext";
-import { colors, spacing, typography } from "../theme";
-
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
+import { GameBackground } from "../components/GameBackground";
+import { GameInput } from "../components/ui/GameInput";
+import { AVATAR_COLORS, palette, useDesignScale } from "../theme";
 
 const PAWN_PATH = "M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z";
+const NAME_PATTERN = /^[A-Za-z0-9 ]+$/;
 
-const AVATAR_COLORS = [
-  "#E85D3A",
-  "#2BA3F5",
-  "#22A858",
-  "#9B5DE5",
-  "#F15BB5",
-  "#FFB400",
-  "#00BBF9",
-  "#E53946",
-  "#06A77D",
-  "#F77F00",
-  "#5C6BC0",
-  "#8D6E63",
-];
-
-type Props = { onComplete: () => void };
+type Props = {
+  onComplete: (profile: {
+    name: string;
+    avatarIndex: number;
+  }) => void | Promise<void>;
+};
 
 export function ProfileSetupScreen({ onComplete }: Props): React.ReactNode {
-  const { signInGuest } = useAuth();
+  const { s, artW } = useDesignScale(true);
   const [avatarIndex, setAvatarIndex] = useState(0);
   const [name, setName] = useState("");
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const S = (n: number) => n * s;
+  const trimmed = name.trim();
+  const valid =
+    trimmed.length >= 3 && trimmed.length <= 16 && NAME_PATTERN.test(trimmed);
+  const showError = touched && trimmed.length > 0 && !valid;
 
   const handleContinue = async () => {
-    if (!name.trim()) return;
-    onComplete();
+    setTouched(true);
+    if (!valid || busy) return;
+    setBusy(true);
+    try {
+      await onComplete({ name: trimmed, avatarIndex });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <View style={styles.root}>
-      <LinearGradient
-        colors={["#2A62D6", "#123C9C", "#0A2159"]}
-        start={{ x: 0.25, y: 0.05 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <Text style={styles.title}>CHOOSE YOUR LOOK</Text>
+    <GameBackground>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={{ width: artW, alignSelf: "center", flexGrow: 1 }}>
+            <Text
+              style={{
+                marginTop: S(56),
+                textAlign: "center",
+                fontFamily: "LilitaOne_400Regular",
+                fontSize: S(34),
+                letterSpacing: S(0.5),
+                color: palette.goldBright,
+                textShadowColor: palette.goldShadow,
+                textShadowOffset: { width: 0, height: S(3) },
+                textShadowRadius: 0,
+              }}
+            >
+              CHOOSE YOUR LOOK
+            </Text>
 
-      <View style={styles.avatarGrid}>
-        {AVATAR_COLORS.map((color, i) => (
-          <TouchableOpacity
-            key={i}
-            style={[
-              styles.avatarBtn,
-              i === avatarIndex && styles.avatarSelected,
-            ]}
-            onPress={() => setAvatarIndex(i)}
-          >
-            <Svg width={34} height={42} viewBox="0 0 28 34">
-              <Path d={PAWN_PATH} fill="#fff" />
-            </Svg>
-          </TouchableOpacity>
-        ))}
-      </View>
+            <View
+              style={{
+                marginTop: S(34),
+                marginHorizontal: S(24),
+                flexDirection: "row",
+                flexWrap: "wrap",
+                justifyContent: "space-between",
+                rowGap: S(16),
+              }}
+            >
+              {AVATAR_COLORS.map((color, i) => {
+                const selected = i === avatarIndex;
+                return (
+                  <Pressable
+                    key={color}
+                    accessibilityLabel="Avatar"
+                    accessibilityState={{ selected }}
+                    onPress={() => setAvatarIndex(i)}
+                    style={{
+                      width: S(72),
+                      height: S(72),
+                      borderRadius: S(36),
+                      backgroundColor: color,
+                      borderWidth: S(3),
+                      borderColor: selected ? palette.gold : "#fff",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      shadowColor: selected ? palette.gold : "transparent",
+                      shadowOffset: { width: 0, height: 0 },
+                      shadowOpacity: selected ? 0.9 : 0,
+                      shadowRadius: S(8),
+                      elevation: selected ? 6 : 0,
+                    }}
+                  >
+                    <Svg
+                      width={S(34)}
+                      height={S(42)}
+                      viewBox="0 0 28 34"
+                      pointerEvents="none"
+                    >
+                      <Path d={PAWN_PATH} fill="#fff" />
+                    </Svg>
+                  </Pressable>
+                );
+              })}
+            </View>
 
-      <View style={styles.nameWrap}>
-        <Text style={styles.nameLabel}>Display name</Text>
-        <TextInput
-          placeholder="Enter a name"
-          value={name}
-          onChangeText={setName}
-          style={styles.nameInput}
-          placeholderTextColor={colors.text.muted}
-          autoCapitalize="words"
-          maxLength={16}
-        />
-        <Text style={styles.nameHint}>
-          3-16 characters. Letters, numbers and spaces.
-        </Text>
-      </View>
+            <View style={{ marginTop: S(76), marginHorizontal: S(24) }}>
+              <Text
+                style={{
+                  fontFamily: "Nunito_800ExtraBold",
+                  fontSize: S(13),
+                  color: palette.textSecondary,
+                  marginBottom: S(6),
+                }}
+              >
+                Display name
+              </Text>
+              <GameInput
+                scale={s}
+                invalid={showError}
+                placeholder="Enter a name"
+                value={name}
+                onChangeText={(text) => {
+                  setName(text);
+                  setTouched(true);
+                }}
+                onBlur={() => setTouched(true)}
+                autoCapitalize="words"
+                autoCorrect={false}
+                maxLength={16}
+                returnKeyType="done"
+                onSubmitEditing={() => void handleContinue()}
+              />
+              <Text
+                style={{
+                  marginTop: S(8),
+                  fontFamily: "Nunito_800ExtraBold",
+                  fontSize: S(12),
+                  color: showError ? palette.dangerText : palette.textSecondary,
+                }}
+              >
+                {showError
+                  ? "Use 3-16 letters, numbers or spaces."
+                  : "3-16 characters. Letters, numbers and spaces."}
+              </Text>
+            </View>
 
-      <TouchableOpacity style={styles.btnContinue} onPress={handleContinue}>
-        <Text style={styles.btnContinueText}>CONTINUE</Text>
-      </TouchableOpacity>
-    </View>
+            <View style={{ flex: 1, minHeight: S(40) }} />
+
+            <Pressable
+              disabled={busy}
+              onPress={() => void handleContinue()}
+              style={{
+                marginHorizontal: S(24),
+                marginBottom: S(40),
+                marginTop: S(20),
+                height: S(56),
+                borderRadius: S(14),
+                borderWidth: S(3),
+                borderColor: palette.goldBorder,
+                overflow: "hidden",
+                opacity: busy ? 0.7 : valid ? 1 : 0.55,
+                shadowColor: palette.goldShadow,
+                shadowOffset: { width: 0, height: S(4) },
+                shadowOpacity: 1,
+                shadowRadius: 0,
+                elevation: 5,
+              }}
+            >
+              <LinearGradient
+                colors={[palette.goldBright, palette.goldDark]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{
+                  flex: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(24),
+                    letterSpacing: S(0.5),
+                    color: palette.goldText,
+                  }}
+                >
+                  {busy ? "SAVING..." : "CONTINUE"}
+                </Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </GameBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  title: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 56,
-    textAlign: "center",
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 34,
-    color: "#FFD34D",
-    textShadowColor: "#7A4A00",
-    textShadowOffset: { width: 0, height: 3 },
-    textShadowRadius: 0,
-  },
-  avatarGrid: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    top: 130,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    gap: 16,
-    height: 280,
-  },
-  avatarBtn: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: "#E85D3A",
-    borderWidth: 3,
-    borderColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarSelected: {
-    borderColor: "#F5B82E",
-  },
-  nameWrap: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    top: 454,
-  },
-  nameLabel: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: "#DCE8FF",
-    marginBottom: 6,
-  },
-  nameInput: {
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: "#F4F7FF",
-    color: "#4A5A80",
-    paddingHorizontal: 12,
-    fontWeight: "800",
-    fontSize: 15,
-    borderWidth: 3,
-    borderColor: "#F5B82E",
-  },
-  nameHint: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#DCE8FF",
-    marginTop: 8,
-  },
-  btnContinue: {
-    position: "absolute",
-    left: 24,
-    right: 24,
-    bottom: 40,
-    height: 56,
-    borderRadius: 14,
-    backgroundColor: "#E59A0B",
-    borderWidth: 3,
-    borderColor: "#fff3c4",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-  },
-  btnContinueText: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 24,
-    letterSpacing: 0.5,
-    color: "#2B1A00",
-  },
-});

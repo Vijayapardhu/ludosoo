@@ -47,4 +47,5 @@ dist-web/
 # Device verification artifacts (screenshots & UI dumps)
 *.png
 ui_*.xml
+ui*.xml
 docs/screens/
