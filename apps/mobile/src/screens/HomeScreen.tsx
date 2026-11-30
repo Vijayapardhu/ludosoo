@@ -328,19 +328,28 @@ export function HomeScreen({
               }
             >
               <Svg
-                width={24}
-                height={24}
+                width={28}
+                height={28}
                 viewBox="0 0 24 24"
-                fill="none"
-                stroke={t.active ? colors.gold : colors.text.muted}
-                strokeWidth={2}
+                fill={t.active ? colors.gold : "none"}
+                stroke={t.active ? "none" : colors.text.muted}
+                strokeWidth={2.5}
               >
-                {t.icon === "home" && (
+                {t.icon === "home" && t.active && (
                   <Path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
                 )}
-                {t.icon === "friends" && <Circle cx="9" cy="8" r="3" />}
-                {t.icon === "inv" && <Path d="M3 8l9-5 9 5v8l-9 5-9-5z" />}
-                {t.icon === "profile" && <Circle cx="12" cy="8" r="4" />}
+                {t.icon === "home" && !t.active && (
+                  <Path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+                )}
+                {t.icon === "friends" && (
+                  <g>
+                    <Circle cx="8" cy="8" r="3" />
+                    <Circle cx="16" cy="8" r="3" />
+                  </g>
+                )}
+                {t.icon === "profile" && (
+                  <Circle cx="12" cy="8" r="4" />
+                )}
               </Svg>
               <Text
                 style={[styles.tabLabel, t.active && styles.tabLabelActive]}
