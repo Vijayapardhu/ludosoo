@@ -138,30 +138,30 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
             }}
           />
 
-          <View style={{ marginTop: S(40), width: artW, alignSelf: "center" }}>
+          <View style={{ marginTop: S(193), paddingHorizontal: S(24) }}>
             {/* Continue with Google */}
             <TouchableOpacity
               activeOpacity={0.9}
               disabled={!onEmailAuth}
               onPress={() => void wrap(() => signInGoogle())}
             >
-              <LinearGradient
-                colors={[palette.blue, palette.blueDark]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0, y: 1 }}
+              <View
                 style={{
-                  height: S(48),
+                  backgroundColor: "#fff",
                   borderRadius: S(14),
                   borderWidth: S(2),
-                  borderColor: "#7FA4F5",
+                  borderColor: "#fff",
+                  height: S(48),
+                  flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
+                  gap: S(8),
                   paddingHorizontal: S(20),
-                  shadowColor: "#0B2670",
+                  shadowColor: "#8C97B5",
                   shadowOffset: { width: 0, height: S(4) },
                   shadowOpacity: 1,
                   shadowRadius: 0,
-                  elevation: 4,
+                  elevation: 5,
                   opacity: onEmailAuth ? 1 : 0.5,
                 }}
               >
@@ -190,12 +190,12 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
                     fontFamily: "LilitaOne_400Regular",
                     fontSize: S(19),
                     letterSpacing: S(0.5),
-                    color: "#fff",
+                    color: "#10307F",
                   }}
                 >
                   Continue with Google
                 </Text>
-              </LinearGradient>
+              </View>
             </TouchableOpacity>
 
             {/* Continue as Guest */}
@@ -246,7 +246,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
               }}
             >
               <View
-                style={{ flex: 0.4, height: S(2), backgroundColor: "#4F7BE0" }}
+                style={{ flex: 1, height: S(2), backgroundColor: "#4F7BE0" }}
               />
               <Text
                 style={{
@@ -258,7 +258,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
                 or
               </Text>
               <View
-                style={{ flex: 0.4, height: S(2), backgroundColor: "#4F7BE0" }}
+                style={{ flex: 1, height: S(2), backgroundColor: "#4F7BE0" }}
               />
             </View>
 
