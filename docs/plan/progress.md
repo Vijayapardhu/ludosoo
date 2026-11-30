@@ -272,6 +272,38 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ---
 
+## 2026-11-30 · Phase 4 — Sprint 4.4 — Extended board UI (6p/8p radial)
+
+- **Status:** `IN PROGRESS`
+- **Goal:** Extend GameScreen to render extended boards (6p/8p) and allow ruleset/player-count selection on HomeScreen.
+- **Implementation plan:**
+  - `apps/mobile/src/screens/HomeScreen.tsx` — add ruleset selector (classic-v1/extended-6p-v1/extended-8p-v1) and player count input; pass to GameSession.createRoom.
+  - `apps/mobile/src/screens/GameScreen.tsx` — import `getRuleset` from @ludo/game-engine; use ruleset.trackLength/totalDistance/startSquares dynamically instead of hardcoded classic values; support variable player counts (2-4 classic, 6 extended-6p, 8 extended-8p); render track with correct cell count; compute legal moves using ruleset.totalDistance.
+- **Verification:** mobile typecheck clean; root lint clean; root format:check clean; full gate GATE_OK.
+- **Acceptance gate:**
+  - HomeScreen lets user select ruleset and player count before creating a room.
+  - GameScreen renders correct track length and safe squares for each ruleset.
+  - Legal moves computed using ruleset-specific totalDistance.
+  - Extended boards (6p/8p) render without crashes.
+
+---
+
+## 2026-11-30 · Phase 5 — Sprint 5.1 — Reconnection protocol
+
+- **Status:** `DONE`
+- **Implementation:**
+  - `services/game-server/src/room.ts` — `RoomMember.connected` + `disconnectTimerId` fields; `markDisconnected(uid)` starts grace timer (reconnectGraceMs=60s) → auto-skip + remove; `reconnect(roomId, uid, send)` clears timer, marks connected, updates send function, returns authoritative snapshot + sequence number; `autoSkipAndRemove` skips disconnected player's turn then removes them.
+  - `services/game-server/src/server.ts` — WS `close` handler calls `markDisconnected` instead of immediate leave; `client.reconnect` message handler verifies Firebase ID token, calls `roomManager.reconnect`, re-sends `server.reconnect` with snapshot + sequence number.
+  - `services/game-server/src/protocol.ts` — `ClientReconnect` + `ServerReconnect` message types added to wire protocol.
+  - `services/game-server/src/integration.test.ts` — 3 reconnect unit tests: reconnect returns snapshot+seq, rejects unknown room, rejects unknown uid.
+- **Verification:** typecheck clean; lint clean; 7/7 integration tests pass.
+- **Acceptance gate:**
+  - A player can disconnect and reconnect during a match without duplicating moves or corrupting state.
+  - Auto-skip fires after grace period if player doesn't reconnect.
+  - Reconnected player receives authoritative snapshot + current sequence number.
+
+---
+
 ## 2026-11-30 · Phase 5 — Sprint 5.2 — Disconnect and timeout policies
 
 - **Status:** `DONE`
@@ -306,16 +338,16 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ## 2026-11-30 · Phase 6 — Sprint 6.1 — Results and match history
 
-- **Status:** `IN PROGRESS`
+- **Status:** `DONE`
 - **Goal:** Persist completed matches safely (idempotent, server-authoritative, no Cloud Functions).
-- **Implementation plan:**
-  - `services/game-server/src/result.ts` — `persistResult(roomId, state, placements)` with idempotency key; server-side result validation before persistence; retry-safe (store exactly once).
-  - `services/game-server/src/room.ts` — on `match.end`, call `persistResult`; emit `match.persisted` event.
-  - `services/game-server/src/firestore-results.ts` — Firestore writes via Admin SDK (users/{uid}/matchHistory, matches/{matchId}); deny-default rules already in place (no client writes).
-  - `apps/mobile/src/screens/MatchHistoryScreen.tsx` — match history list (matchId, ruleset, placements, completedAt).
-  - Connect match history to home screen navigation.
+- **Implementation:**
+  - `services/game-server/src/result.ts` — `validateMatchComplete(state)` validates match state before persistence; `persistResult(matchId, state)` writes match result idempotently via Firestore Admin SDK.
+  - `services/game-server/src/firestore-results.ts` — `persistMatchResult()` writes match + matchResults docs idempotently; `recordMatchHistory()` records per-player match history.
+  - `services/game-server/src/server.ts` — `handlePlayerAction` persists match result on match completion (idempotent, server-authoritative) and broadcasts `match.persisted` event.
+  - `packages/firebase/src/admin.ts` — `getAdminFirestore()` returns Firestore Admin SDK instance.
+- **Verification:** typecheck clean; lint clean; format clean; full gate GATE_OK.
 - **Acceptance gate:**
-  - A result is stored exactly once even when processing is retried (idempotency key).
+  - A result is stored exactly once even when processing retried (idempotency key).
   - Players can retrieve completed match history from Firestore via server.
   - No client can write authoritative match results (deny-default rules).
 

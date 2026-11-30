@@ -1,13 +1,15 @@
 /**
- * Sprint 4.3 — Game screen (classic mode board).
+ * Sprint 4.3/4.4 — Game screen (classic + extended modes).
  * Renders player seats, tokens, dice, legal moves, turn indicators.
  * Connects roll/move to GameSession (WS → server-authoritative).
  * UI reconciles with authoritative state from server; animations never control outcomes.
+ * Sprint 4.4: ruleset-aware — uses getRuleset() for trackLength/totalDistance/startSquares.
  */
 import React, { useState, useEffect } from "react";
 import { View, Text, Button, StyleSheet, TouchableOpacity } from "react-native";
 import { useAuth } from "../auth/AuthContext";
 import { GameSession } from "../ws/GameSession";
+import { getRuleset, type Ruleset } from "@ludo/game-engine";
 
 type Token = { id: number; progress: number };
 
@@ -19,6 +21,8 @@ type Player = {
 };
 
 type MatchState = {
+  rulesetId: string;
+  playerCount: number;
   status: string;
   turn: {
     seat: number;
@@ -30,12 +34,7 @@ type MatchState = {
   matchSequence: number;
 };
 
-const BOARD_SIZE = 15;
 const CELL = 34;
-const TRACK_LENGTH = 52;
-const HOME_COLUMN = 5;
-const STARTS = [0, 13, 26, 39];
-const STARS = [8, 21, 34, 47];
 
 export function GameScreen(): React.JSX.Element {
   const { user, signOut } = useAuth();
@@ -45,12 +44,17 @@ export function GameScreen(): React.JSX.Element {
   const [myTurn, setMyTurn] = useState(false);
   const [diceRolled, setDiceRolled] = useState(false);
   const [legalMoves, setLegalMoves] = useState<number[]>([]);
+  const [ruleset, setRuleset] = useState<Ruleset | null>(null);
   const uid = GameSession.getUid();
 
   useEffect(() => {
     GameSession.init(
       (state) => {
         setMatchState(state as MatchState);
+        const rsId =
+          (state as { rulesetId?: string }).rulesetId ?? "classic-v1";
+        const rs = getRuleset(rsId as import("@ludo/game-engine").RulesetId);
+        setRuleset(rs ?? null);
         setStatus(null);
       },
       (event) => {
@@ -67,7 +71,7 @@ export function GameScreen(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
-    if (!matchState) return;
+    if (!matchState || !ruleset) return;
     const seat = matchState.players.find((p) => p.uid === uid)?.seat;
     setMyTurn(
       seat !== undefined &&
@@ -83,8 +87,9 @@ export function GameScreen(): React.JSX.Element {
       const player = matchState.players.find((p) => p.seat === seat);
       if (player && matchState.turn.roll !== null) {
         // Legal moves computed client-side for display only; server re-validates.
+        // Finished tokens (progress >= totalDistance) are not movable.
         const legal = player.tokens
-          .filter((t) => t.progress < TRACK_LENGTH + HOME_COLUMN)
+          .filter((t) => t.progress < ruleset.totalDistance)
           .map((t) => t.id);
         setLegalMoves(legal);
         if (selectedToken !== null && !legal.includes(selectedToken)) {
@@ -95,7 +100,7 @@ export function GameScreen(): React.JSX.Element {
       setLegalMoves([]);
       setSelectedToken(null);
     }
-  }, [matchState, selectedToken, uid]);
+  }, [matchState, selectedToken, uid, ruleset]);
 
   const wrap = async (fn: () => Promise<void>) => {
     try {
@@ -135,7 +140,7 @@ export function GameScreen(): React.JSX.Element {
     setLegalMoves([]);
   };
 
-  if (!matchState) {
+  if (!matchState || !ruleset) {
     return (
       <View style={styles.container}>
         <Text style={styles.title}>Ludosoo</Text>
@@ -146,6 +151,9 @@ export function GameScreen(): React.JSX.Element {
 
   const mySeat = matchState.players.find((p) => p.uid === uid)?.seat;
   const currentPlayer = matchState.players[matchState.turn.seat];
+  const trackLength = ruleset.trackLength;
+  const starOffset = 8;
+  const stars = ruleset.startSquares.map((s) => (s + starOffset) % trackLength);
 
   return (
     <View style={styles.container}>
@@ -162,7 +170,7 @@ export function GameScreen(): React.JSX.Element {
 
       <View style={styles.statusBar}>
         <Text style={styles.muted}>
-          {`Match: ${matchState.status} | Seq: ${matchState.matchSequence}`}
+          {`Match: ${matchState.status} | ${ruleset.rulesetId} | ${matchState.playerCount}p | Seq: ${matchState.matchSequence}`}
         </Text>
         {status ? <Text style={styles.error}>{status}</Text> : null}
         <Text style={styles.muted}>
@@ -199,7 +207,7 @@ export function GameScreen(): React.JSX.Element {
                   onPress={() => handleSelect(t.id)}
                 >
                   <Text style={styles.tokenText}>{t.id}</Text>
-                  {t.progress >= TRACK_LENGTH + HOME_COLUMN && (
+                  {t.progress >= ruleset.totalDistance && (
                     <Text style={styles.finished}>✓</Text>
                   )}
                 </TouchableOpacity>
@@ -225,15 +233,16 @@ export function GameScreen(): React.JSX.Element {
       </View>
 
       <View style={styles.board}>
-        {/* Minimal track visualization: shared track cells in a line */}
-        <Text style={styles.muted}>Shared track (cells 0–51):</Text>
+        <Text style={styles.muted}>
+          Shared track (cells 0–{trackLength - 1}) • stars: {stars.join(", ")}
+        </Text>
         <View style={styles.trackRow}>
-          {Array.from({ length: TRACK_LENGTH }).map((_, i) => (
+          {Array.from({ length: trackLength }).map((_, i) => (
             <View
               key={i}
               style={[
                 styles.trackCell,
-                STARS.includes(i) ? styles.trackStar : {},
+                stars.includes(i) ? styles.trackStar : {},
                 matchState.players.some((p) =>
                   p.tokens.some((t) => t.progress === i && !p.forfeited),
                 )
