@@ -1,28 +1,40 @@
-import React, { useState, useEffect } from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import React from "react";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Dimensions,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { GameButton } from "../components/ui/GameButton";
-import { colors, spacing, typography, radii } from "../theme";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { colors, spacing, radii, typography } from "../theme";
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+const CROWN_PATH = "M3 8l4 4 5-7 5 7 4-4-2 11H5z";
+const TROPHY_PATH =
+  "M7 3h10v5a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4M12 13v4M8 21h8M9 17h6v4H9z";
+
+type Standing = {
+  place: number;
+  name: string;
+  color: string;
+  home: string;
+  isUser: boolean;
+};
+
+type Props = {
+  standings: Standing[];
+  onRematch: () => void;
+  onHome: () => void;
+};
 
 export function ResultScreen({
   standings,
   onRematch,
   onHome,
-}: {
-  standings: Array<{ uid: string; place: number; stats?: Record<string, number> }>;
-  onRematch: () => void;
-  onHome: () => void;
-}): React.ReactNode {
-  const [confetti, setConfetti] = useState(true);
-
-  const winner = standings[0];
-  const isWinner = winner && winner.uid === "current"; // placeholder - server provides uid
-
-  useEffect(() => {
-    setConfetti(true);
-    setTimeout(() => setConfetti(false), 3000);
-  }, []);
-
+}: Props): React.ReactNode {
   return (
     <View style={styles.root}>
       <LinearGradient
@@ -31,233 +43,206 @@ export function ResultScreen({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.content}>
-        {confetti && <ConfettiOverlay />}
-
-        <View style={styles.ribbon}>
-          <Text style={styles.ribbonText}>
-            {isWinner ? "YOU WIN" : "MATCH ENDED"}
-          </Text>
+      <View style={styles.card}>
+        <Text style={styles.badge}>YOU WIN</Text>
+        <View style={styles.trophyWrap}>
+          <Svg
+            width={110}
+            height={110}
+            viewBox="0 0 24 24"
+            fill="#FFD34D"
+            stroke="#7A4A00"
+            strokeWidth={1.2}
+          >
+            <Path d={TROPHY_PATH} />
+          </Svg>
         </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Standings</Text>
-          <View style={styles.standingsList}>
-            {standings.map((s, i) => (
-              <View key={s.uid} style={styles.standingRow}>
-                <View style={styles.placeBadge}>
-                  <Text style={styles.placeText}>{i + 1}</Text>
-                </View>
-                <View style={styles.playerInfo}>
-                  <Text style={styles.playerName}>
-                    Player {i + 1}
-                  </Text>
-                  <Text style={styles.playerPlace}>Place {i + 1}</Text>
-                </View>
-                <View style={styles.wins}>
-                  <Text style={styles.winsLabel}>Wins</Text>
-                  <Text style={styles.winsValue}>
-                    {s.stats?.games_won ?? "-"}
-                  </Text>
-                </View>
-              </View>
-            ))}
+        <Text style={styles.standingsLabel}>Final standings</Text>
+        {standings.map((s) => (
+          <View
+            key={s.place}
+            style={[styles.standingRow, s.isUser && styles.standingRowUser]}
+          >
+            <Text style={styles.place}>{s.place}</Text>
+            <View style={[styles.avatar, { backgroundColor: s.color }]}>
+              <Svg width={20} height={24} viewBox="0 0 28 34">
+                <Path
+                  d="M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z"
+                  fill="#fff"
+                />
+              </Svg>
+            </View>
+            <Text style={styles.name}>{s.name}</Text>
+            <View style={styles.statusWrap}>
+              <Text style={[styles.statusText, s.isUser && styles.statusOk]}>
+                {s.home}
+              </Text>
+            </View>
           </View>
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Statistics</Text>
-          <View style={styles.statsRow}>
-            <StatTile label="Games Won" value={standings[0]?.stats?.games_won ?? "-"} />
-            <StatTile label="Tokens Captured" value={standings[0]?.stats?.tokens_captured ?? "-"} />
-            <StatTile label="Tokens Lost" value={standings[0]?.stats?.tokens_lost ?? "-"} />
-            <StatTile label="Win Streak" value={standings[0]?.stats?.win_streak ?? "-"} />
-          </View>
-        </View>
-
-        <View style={styles.controls}>
-          <GameButton title="Rematch" variant="blue" onPress={onRematch} />
-          <GameButton title="Home" variant="ghost" onPress={onHome} />
+        ))}
+      </View>
+      <View style={styles.bottomWrap}>
+        <TouchableOpacity style={styles.btnRematch} onPress={onRematch}>
+          <Text style={styles.btnRematchText}>REMATCH</Text>
+        </TouchableOpacity>
+        <View style={styles.secondaryRow}>
+          <TouchableOpacity style={styles.btnSecondary} onPress={() => {}}>
+            <Text style={styles.btnSecondaryText}>Fairness Report</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.btnSecondary} onPress={onHome}>
+            <Text style={styles.btnSecondaryText}>Home</Text>
+          </TouchableOpacity>
         </View>
       </View>
     </View>
   );
 }
 
-function StatTile({
-  label,
-  value,
-}: {
-  label: string;
-  value: string | number;
-}) {
-  return (
-    <View style={styles.statTile}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue}>{value}</Text>
-    </View>
-  );
-}
-
-function ConfettiOverlay() {
-  return (
-    <View style={styles.confetti}>
-      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
-        <View
-          key={i}
-          style={[
-            styles.confettiPiece,
-            {
-              left: Math.random() * 100,
-              top: -20,
-              backgroundColor:
-                i % 3 === 0
-                  ? colors.gold
-                  : i % 3 === 1
-                  ? colors.red
-                  : colors.blue,
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: {
-    flex: 1,
-    justifyContent: "center",
-    padding: spacing[5],
-  },
-  ribbon: {
-    backgroundColor: colors.red,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[1],
-    alignSelf: "center",
-    borderRadius: 4,
-    marginBottom: spacing[4],
-  },
-  ribbonText: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 32,
-    color: colors.text.inverse,
-    letterSpacing: 1,
-  },
   card: {
-    backgroundColor: colors.card.bg,
-    borderRadius: radii.lg,
-    borderWidth: 2,
-    borderColor: colors.card.border,
-    padding: spacing[5],
-    width: "100%",
-    maxWidth: 340,
-    alignSelf: "center",
-    marginBottom: spacing[4],
+    position: "absolute",
+    left: 16,
+    right: 16,
+    top: 70,
+    bottom: 150,
+    borderRadius: 22,
+    backgroundColor: "#173F9E",
+    borderWidth: 3,
+    borderColor: "#F5B82E",
+    paddingTop: 40,
+    paddingHorizontal: 14,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 18,
   },
-  sectionTitle: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 18,
-    color: colors.text.primary,
-    marginBottom: spacing[3],
+  badge: {
+    position: "absolute",
+    top: -19,
+    left: SCREEN_WIDTH / 2,
+    transform: [{ translateX: -SCREEN_WIDTH / 2 }],
+    backgroundColor: "#D7263D",
+    color: "#fff",
+    paddingHorizontal: 34,
+    paddingVertical: 5,
+    borderRadius: 6,
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
   },
-  standingsList: {
-    gap: spacing[2],
+  trophyWrap: {
+    alignItems: "center",
+    height: 120,
+    justifyContent: "center",
+  },
+  standingsLabel: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#DCE8FF",
+    marginBottom: 8,
+    textAlign: "center",
   },
   standingRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.bg.elevated,
-    borderRadius: radii.md,
-    padding: spacing[3],
-    marginBottom: spacing[2],
-  },
-  placeBadge: {
-    width: 32,
-    height: 32,
+    gap: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
     borderRadius: 16,
+    backgroundColor: "#173F9E",
+    borderWidth: 2,
+    borderColor: "#4F7BE0",
+    marginBottom: 6,
+  },
+  standingRowUser: {
+    borderColor: "#F5B82E",
+  },
+  place: {
+    width: 30,
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 24,
+    color: "#FFD34D",
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 3,
+    borderColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.gold,
-    marginRight: spacing[3],
   },
-  placeText: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 18,
-    color: colors.text.inverse,
-  },
-  playerInfo: {
+  name: {
     flex: 1,
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 19,
+    letterSpacing: 0.5,
+    color: "#fff",
   },
-  playerName: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 15,
-    color: colors.text.primary,
-  },
-  playerPlace: {
-    fontSize: 12,
-    color: colors.text.muted,
-    fontFamily: "Nunito_700Bold",
-  },
-  wins: {
+  statusWrap: {
     alignItems: "flex-end",
   },
-  winsLabel: {
-    fontSize: 11,
-    color: colors.text.muted,
-    fontFamily: "Nunito_700Bold",
-  },
-  winsValue: {
-    fontSize: 18,
+  statusText: {
+    fontSize: 12,
     fontWeight: "800",
-    color: colors.text.primary,
+    color: "#DCE8FF",
   },
-  statsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  statusOk: {
+    color: "#fff",
   },
-  statTile: {
-    width: 72,
-    backgroundColor: colors.bg.elevated,
-    borderRadius: radii.md,
-    padding: spacing[3],
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
+  bottomWrap: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    bottom: 28,
+    gap: 12,
   },
-  statLabel: {
-    fontSize: 10,
-    color: colors.text.muted,
-    fontFamily: "Nunito_700Bold",
-    textAlign: "center",
-    marginBottom: spacing[1],
-  },
-  statValue: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text.primary,
-    textAlign: "center",
-  },
-  controls: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  btnRematch: {
     width: "100%",
-    maxWidth: 340,
-    alignSelf: "center",
-    gap: spacing[3],
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: "#E59A0B",
+    borderWidth: 3,
+    borderColor: "#fff3c4",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
   },
-  confetti: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 120,
+  btnRematchText: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 24,
+    letterSpacing: 0.5,
+    color: "#2B1A00",
   },
-  confettiPiece: {
-    width: 10,
-    height: 10,
-    position: "absolute",
-    borderRadius: 2,
+  secondaryRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 12,
+  },
+  btnSecondary: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: "#173F9E",
+    borderWidth: 2,
+    borderColor: "#7FA4F5",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+  },
+  btnSecondaryText: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: "#fff",
   },
 });

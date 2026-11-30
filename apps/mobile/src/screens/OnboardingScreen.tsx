@@ -1,71 +1,97 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, Dimensions, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Path, Circle, Rect } from "react-native-svg";
-import { colors, spacing, typography } from "../theme";
+import Svg, { Circle, Path, Polyline } from "react-native-svg";
+import { colors } from "../theme";
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+const HEART_PATH =
+  "M12 21s-8-5-9.5-10A5 5 0 0 1 12 7a5 5 0 0 1 9.5 4C20 16 12 21 12 21z";
+const FAIRNESS_PATH1 = "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z";
+const FAIRNESS_PATH2 = "M8.5 12l2.5 2.5L16 9.5";
+const TEAM_PATH1 = "M2 20c0-4 3-6 6-6s6 2 6 6M12 20c0-4 3-6 6-6s4 2 4 6";
 
 type Slide = {
   title: string;
-  subtitle: string;
-  color: string;
-  icon: React.ReactNode;
+  desc: string;
+  icon: "heart" | "fairness" | "team";
+  cta: string;
 };
 
 const SLIDES: Slide[] = [
   {
-    title: "Fair dice",
-    subtitle: "Every roll is server-authoritative and verifiable.",
-    color: colors.blue,
-    icon: (
-      <Svg width={32} height={32} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2}>
-        <Rect x="3" y="3" width="18" height="18" rx="2" />
-        <Circle cx="6" cy="6" r="1.5" fill="#fff" />
-        <Circle cx="12" cy="12" r="1.5" fill="#fff" />
-        <Circle cx="18" cy="18" r="1.5" fill="#fff" />
-      </Svg>
-    ),
+    title: "PLAY WITH FRIENDS",
+    desc: "Create a private room, share the code, and play with up to 6 people.",
+    icon: "heart",
+    cta: "NEXT",
   },
   {
-    title: "Real strategy",
-    subtitle: "Capture, safe squares, and exact-finish home path.",
-    color: colors.gold,
-    icon: (
-      <Svg width={32} height={32} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2}>
-        <Circle cx="12" cy="12" r="9" />
-        <Path d="M3 12h18M12 3v18" />
-      </Svg>
-    ),
+    title: "DICE YOU CAN VERIFY",
+    desc: "Every roll comes from the server. Check the fairness report after each match.",
+    icon: "fairness",
+    cta: "NEXT",
   },
   {
-    title: "Private rooms",
-    subtitle: "Create 6-digit rooms and play with friends.",
-    color: colors.red,
-    icon: (
-      <Svg width={32} height={32} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2}>
-        <Path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-        <Circle cx="9" cy="7" r="4" />
-        <Path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-        <Path d="M16 3.13A4 4 0 0 1 13 7v-2a4 4 0 0 1 4-4v2" />
-      </Svg>
-    ),
+    title: "TEAM UP",
+    desc: "Join forces in 2v2 and 3v3 matches. Your team wins when all its tokens get home.",
+    icon: "team",
+    cta: "GET STARTED",
   },
 ];
 
-export function OnboardingScreen({
-  onComplete,
-}: {
-  onComplete: () => void;
-}): React.JSX.Element {
+function SlideIcon({ icon }: { icon: string }) {
+  if (icon === "heart") {
+    return (
+      <Svg
+        width="120"
+        height="120"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#fff"
+        strokeWidth={1.5}
+      >
+        <Path d={HEART_PATH} />
+      </Svg>
+    );
+  }
+  if (icon === "fairness") {
+    return (
+      <Svg
+        width="120"
+        height="120"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#fff"
+        strokeWidth={1.5}
+      >
+        <Path d={FAIRNESS_PATH1} />
+        <Path d={FAIRNESS_PATH2} />
+      </Svg>
+    );
+  }
+  return (
+    <Svg
+      width="120"
+      height="120"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#fff"
+      strokeWidth={1.5}
+    >
+      <Circle cx="8" cy="8" r="3" />
+      <Circle cx="16" cy="8" r="3" />
+      <Path d={TEAM_PATH1} />
+    </Svg>
+  );
+}
+
+type Props = { onComplete: () => void };
+
+export function OnboardingScreen({ onComplete }: Props): React.ReactNode {
   const [index, setIndex] = useState(0);
   const slide = SLIDES[index];
-
-  const next = () => {
-    if (index < SLIDES.length - 1) {
-      setIndex(index + 1);
-    } else {
-      onComplete();
-    }
-  };
+  const isLast = index === SLIDES.length - 1;
 
   return (
     <View style={styles.root}>
@@ -75,126 +101,124 @@ export function OnboardingScreen({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.content}>
-        <View style={styles.slideContainer}>
-          <View style={styles.iconWrap}>
-            <View style={[styles.iconBg, { backgroundColor: slide.color }]}>
-              {slide.icon}
-            </View>
-          </View>
-          <Text style={styles.title}>{slide.title}</Text>
-          <Text style={styles.subtitle}>{slide.subtitle}</Text>
-        </View>
+      <Pressable style={styles.skip} onPress={onComplete}>
+        <Text style={styles.skipText}>Skip</Text>
+      </Pressable>
 
-        <View style={styles.dots}>
-          {SLIDES.map((_, i) => (
-            <View
-              key={i}
-              style={[
-                styles.dot,
-                i === index && { backgroundColor: colors.gold },
-              ]}
-            />
-          ))}
-        </View>
-
-        <View style={styles.bottom}>
-          {index < SLIDES.length - 1 ? (
-            <TouchableOpacity style={styles.skip} onPress={onComplete}>
-              <Text style={styles.skipText}>Skip</Text>
-            </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity
-            style={[styles.next, { backgroundColor: colors.gold }]}
-            onPress={next}
-          >
-            <Text style={styles.nextText}>
-              {index === SLIDES.length - 1 ? "Get Started" : "Next"}
-            </Text>
-          </TouchableOpacity>
-        </View>
+      <View style={styles.iconWrap}>
+        <SlideIcon icon={slide.icon} />
       </View>
+
+      <Text style={styles.title}>{slide.title}</Text>
+      <Text style={styles.desc}>{slide.desc}</Text>
+
+      <View style={styles.dots}>
+        {SLIDES.map((_, i) => (
+          <View key={i} style={[styles.dot, i === index && styles.dotActive]} />
+        ))}
+      </View>
+
+      <Pressable
+        style={[styles.cta, isLast && styles.ctaLast]}
+        onPress={isLast ? onComplete : () => setIndex(index + 1)}
+      >
+        <Text style={styles.ctaText}>{slide.cta}</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: spacing[5],
-  },
-  slideContainer: {
-    alignItems: "center",
-    gap: spacing[4],
-  },
-  iconWrap: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing[2],
-  },
-  iconBg: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 34,
-    color: colors.text.primary,
-    textAlign: "center",
-  },
-  subtitle: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 15,
-    color: colors.text.secondary,
-    textAlign: "center",
-    lineHeight: 22,
-    paddingHorizontal: spacing[3],
-  },
-  dots: {
-    flexDirection: "row",
-    gap: spacing[1],
-    marginVertical: spacing[3],
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.text.disabled,
-  },
-  bottom: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    width: "100",
-    paddingHorizontal: spacing[5],
-    paddingBottom: spacing[3],
-  },
   skip: {
-    paddingVertical: spacing[2],
-    paddingHorizontal: spacing[3],
+    position: "absolute",
+    top: 24,
+    right: 20,
+    padding: 10,
   },
   skipText: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 14,
-    color: colors.text.muted,
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#DCE8FF",
   },
-  next: {
-    paddingVertical: spacing[3],
-    paddingHorizontal: spacing[6],
-    borderRadius: 12,
+  iconWrap: {
+    position: "absolute",
+    left: SCREEN_WIDTH * 0.218, // 85px on 390px width
+    top: 150,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    borderWidth: 5,
+    borderColor: "#F5B82E",
+    backgroundColor: "#173F9E",
     alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
   },
-  nextText: {
+  title: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    top: 420,
+    textAlign: "center",
     fontFamily: "LilitaOne_400Regular",
-    fontSize: 17,
-    color: colors.text.inverse,
+    fontSize: 34,
+    lineHeight: 38,
+    color: "#FFD34D",
+    textShadowColor: "#7A4A00",
+    textShadowOffset: { width: 0, height: 3 },
+    textShadowRadius: 0,
+  },
+  desc: {
+    position: "absolute",
+    left: 32,
+    right: 32,
+    top: 518,
+    textAlign: "center",
+    fontSize: 16,
+    fontWeight: "700",
+    lineHeight: 23,
+    color: "#DCE8FF",
+  },
+  dots: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 620,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
+  },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#5C79C4" },
+  dotActive: { backgroundColor: "#F5B82E", width: 26, borderRadius: 5 },
+  cta: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    bottom: 40,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: "#E59A0B",
+    borderWidth: 3,
+    borderColor: "#fff3c4",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+  },
+  ctaLast: {
+    backgroundColor: "#E59A0B",
+    borderColor: "#fff3c4",
+  },
+  ctaText: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 24,
+    letterSpacing: 0.5,
+    color: "#2B1A00",
   },
 });

@@ -1,57 +1,46 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Dimensions,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Path, Circle, Rect } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { useAuth } from "../auth/AuthContext";
-import { GameButton } from "../components/ui/GameButton";
-import { colors, spacing, typography, radii } from "../theme";
+import { colors, spacing, typography } from "../theme";
 
-const AVATARS = [
-  { index: 0, color: "#E53946", emoji: "😀" },
-  { index: 1, color: "#22A858", emoji: "😎" },
-  { index: 2, color: "#FFD21F", emoji: "🤠" },
-  { index: 3, color: "#2BA3F5", emoji: "🥸" },
-  { index: 4, color: "#E53946", emoji: "🤖" },
-  { index: 5, color: "#22A858", emoji: "👽" },
-  { index: 6, color: "#FFD21F", emoji: "🦊" },
-  { index: 7, color: "#2BA3F5", emoji: "🐯" },
-  { index: 8, color: "#E53946", emoji: "🦁" },
-  { index: 9, color: "#22A858", emoji: "🐼" },
-  { index: 10, color: "#FFD21F", emoji: "🐨" },
-  { index: 11, color: "#2BA3F5", emoji: "🐸" },
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+const PAWN_PATH = "M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z";
+
+const AVATAR_COLORS = [
+  "#E85D3A",
+  "#2BA3F5",
+  "#22A858",
+  "#9B5DE5",
+  "#F15BB5",
+  "#FFB400",
+  "#00BBF9",
+  "#E53946",
+  "#06A77D",
+  "#F77F00",
+  "#5C6BC0",
+  "#8D6E63",
 ];
 
-export function ProfileSetupScreen({
-  onComplete,
-}: {
-  onComplete: () => void;
-}): React.ReactNode {
-  const [displayName, setDisplayName] = useState("");
-  const [selectedAvatar, setSelectedAvatar] = useState(0);
-  const { signUpEmail, linkGuestWithEmail, isGuest } = useAuth();
+type Props = { onComplete: () => void };
 
-  const [error, setError] = useState<string | null>(null);
-
-  const wrap = async (fn: () => Promise<void>) => {
-    try {
-      setError(null);
-      await fn();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
+export function ProfileSetupScreen({ onComplete }: Props): React.ReactNode {
+  const { signInGuest } = useAuth();
+  const [avatarIndex, setAvatarIndex] = useState(0);
+  const [name, setName] = useState("");
 
   const handleContinue = async () => {
-    if (!displayName.trim()) {
-      setError("Please enter a display name");
-      return;
-    }
-    if (isGuest) {
-      await wrap(() => linkGuestWithEmail("", "")); // placeholder; real linking handled in Login
-      onComplete();
-    } else {
-      onComplete();
-    }
+    if (!name.trim()) return;
+    onComplete();
   };
 
   return (
@@ -62,149 +51,137 @@ export function ProfileSetupScreen({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.content}>
-        <View style={styles.ribbon}>
-          <Text style={styles.ribbonText}>SETUP PROFILE</Text>
-        </View>
-        <View style={styles.card}>
-          <View style={styles.avatarSection}>
-            <Text style={styles.sectionTitle}>Choose your avatar</Text>
-            <FlatList
-              data={AVATARS}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={[
-                    styles.avatarWrap,
-                    selectedAvatar === item.index && styles.avatarSelected,
-                  ]}
-                  onPress={() => setSelectedAvatar(item.index)}
-                >
-                  <View style={[styles.avatarBg, { backgroundColor: item.color }]}>
-                    <Text style={styles.avatarEmoji}>{item.emoji}</Text>
-                  </View>
-                </TouchableOpacity>
-              )}
-              keyExtractor={(item) => String(item.index)}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.avatarList}
-            />
-          </View>
-          <View style={styles.fieldWrap}>
-            <Text style={styles.fieldLabel}>Display name</Text>
-            <TextInput
-              placeholder="Enter your name"
-              value={displayName}
-              onChangeText={setDisplayName}
-              style={styles.fieldInput}
-              placeholderTextColor={colors.text.muted}
-              autoCapitalize="words"
-            />
-          </View>
-          {error ? (
-            <View style={styles.errorWrap}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
-          <GameButton
-            title="Continue"
-            onPress={handleContinue}
-          />
-        </View>
+      <Text style={styles.title}>CHOOSE YOUR LOOK</Text>
+
+      <View style={styles.avatarGrid}>
+        {AVATAR_COLORS.map((color, i) => (
+          <TouchableOpacity
+            key={i}
+            style={[
+              styles.avatarBtn,
+              i === avatarIndex && styles.avatarSelected,
+            ]}
+            onPress={() => setAvatarIndex(i)}
+          >
+            <Svg width={34} height={42} viewBox="0 0 28 34">
+              <Path d={PAWN_PATH} fill="#fff" />
+            </Svg>
+          </TouchableOpacity>
+        ))}
       </View>
+
+      <View style={styles.nameWrap}>
+        <Text style={styles.nameLabel}>Display name</Text>
+        <TextInput
+          placeholder="Enter a name"
+          value={name}
+          onChangeText={setName}
+          style={styles.nameInput}
+          placeholderTextColor={colors.text.muted}
+          autoCapitalize="words"
+          maxLength={16}
+        />
+        <Text style={styles.nameHint}>
+          3-16 characters. Letters, numbers and spaces.
+        </Text>
+      </View>
+
+      <TouchableOpacity style={styles.btnContinue} onPress={handleContinue}>
+        <Text style={styles.btnContinueText}>CONTINUE</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: {
-    flex: 1,
-    justifyContent: "center",
-    padding: spacing[5],
-  },
-  ribbon: {
-    backgroundColor: colors.red,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[1],
-    alignSelf: "flex-start",
-    borderRadius: 4,
-    marginBottom: spacing[5],
-  },
-  ribbonText: {
+  title: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 56,
+    textAlign: "center",
     fontFamily: "LilitaOne_400Regular",
-    fontSize: 20,
-    color: colors.text.inverse,
-    letterSpacing: 1,
+    fontSize: 34,
+    color: "#FFD34D",
+    textShadowColor: "#7A4A00",
+    textShadowOffset: { width: 0, height: 3 },
+    textShadowRadius: 0,
   },
-  card: {
-    backgroundColor: colors.card.bg,
-    borderRadius: radii.lg,
-    borderWidth: 2,
-    borderColor: colors.card.border,
-    padding: spacing[5],
-    width: "100%",
-    maxWidth: 340,
-    alignSelf: "center",
+  avatarGrid: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    top: 130,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    gap: 16,
+    height: 280,
   },
-  sectionTitle: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 18,
-    color: colors.text.primary,
-    marginBottom: spacing[2],
-  },
-  avatarSection: {
-    marginBottom: spacing[4],
-  },
-  avatarList: {
-    paddingHorizontal: -spacing[2],
-  },
-  avatarWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  avatarBtn: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "#E85D3A",
+    borderWidth: 3,
+    borderColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
-    marginHorizontal: spacing[1],
   },
   avatarSelected: {
-    borderWidth: 3,
-    borderColor: colors.gold,
+    borderColor: "#F5B82E",
   },
-  avatarBg: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  nameWrap: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    top: 454,
+  },
+  nameLabel: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#DCE8FF",
+    marginBottom: 6,
+  },
+  nameInput: {
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: "#F4F7FF",
+    color: "#4A5A80",
+    paddingHorizontal: 12,
+    fontWeight: "800",
+    fontSize: 15,
+    borderWidth: 3,
+    borderColor: "#F5B82E",
+  },
+  nameHint: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#DCE8FF",
+    marginTop: 8,
+  },
+  btnContinue: {
+    position: "absolute",
+    left: 24,
+    right: 24,
+    bottom: 40,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: "#E59A0B",
+    borderWidth: 3,
+    borderColor: "#fff3c4",
     alignItems: "center",
     justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
   },
-  avatarEmoji: {
-    fontSize: 22,
-  },
-  fieldWrap: {
-    marginBottom: spacing[3],
-  },
-  fieldLabel: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 13,
-    color: colors.text.secondary,
-    marginBottom: spacing[1],
-  },
-  fieldInput: {
-    backgroundColor: colors.field,
-    color: colors.text.inverse,
-    padding: spacing[3],
-    borderRadius: radii.sm,
-    fontSize: 15,
-    fontFamily: "Nunito_700Bold",
-  },
-  errorWrap: {
-    marginBottom: spacing[3],
-  },
-  errorText: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 13,
-    color: colors.error,
-    marginBottom: spacing[2],
+  btnContinueText: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 24,
+    letterSpacing: 0.5,
+    color: "#2B1A00",
   },
 });

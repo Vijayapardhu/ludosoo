@@ -1,31 +1,37 @@
 import React from "react";
-import { View, Text, TouchableOpacity, FlatList, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Dimensions,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path } from "react-native-svg";
-import { GameButton } from "../components/ui/GameButton";
-import { Avatar } from "../components/ui/Avatar";
-import { colors, spacing, typography, radii } from "../theme";
+import { colors, spacing, radii, typography } from "../theme";
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+const BACK_PATH = "M10 6l-6 6 6 6M4 12h10a6 6 0 0 1 6 6";
 
 type Friend = {
-  id: string;
+  uid: string;
   name: string;
-  status: "online" | "offline" | "playing";
-  avatarIndex: number;
+  status: "online" | "playing" | "offline";
+  avatarColor: string;
 };
 
-const MOCK_FRIENDS: Friend[] = [
-  { id: "f1", name: "Arjun", status: "online", avatarIndex: 0 },
-  { id: "f2", name: "Priya", status: "playing", avatarIndex: 1 },
-  { id: "f3", name: "Rohan", status: "offline", avatarIndex: 2 },
-  { id: "f4", name: "Sneha", status: "online", avatarIndex: 3 },
-  { id: "f5", name: "Karan", status: "offline", avatarIndex: 4 },
+const FRIENDS: Friend[] = [
+  { uid: "f1", name: "Arjun", status: "online", avatarColor: "#2BA3F5" },
+  { uid: "f2", name: "Priya", status: "playing", avatarColor: "#E53946" },
+  { uid: "f3", name: "Rohan", status: "offline", avatarColor: "#22A858" },
+  { uid: "f4", name: "Sneha", status: "online", avatarColor: "#FFD21F" },
+  { uid: "f5", name: "Karan", status: "offline", avatarColor: "#9B5DE5" },
 ];
 
-export function FriendsScreen({
-  onBack,
-}: {
-  onBack: () => void;
-}): React.ReactNode {
+type Props = { onBack: () => void };
+
+export function FriendsScreen({ onBack }: Props): React.ReactNode {
   return (
     <View style={styles.root}>
       <LinearGradient
@@ -34,200 +40,182 @@ export function FriendsScreen({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.5}>
-              <Path d="M19 12H5M5 12l7 7M5 12l7-7" />
-            </Svg>
-          </TouchableOpacity>
-          <Text style={styles.title}>Friends</Text>
-        </View>
+      <View style={styles.topBar}>
+        <TouchableOpacity style={styles.backBtn} onPress={onBack}>
+          <Svg
+            width={20}
+            height={20}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#fff"
+            strokeWidth={3}
+          >
+            <Path d={BACK_PATH} />
+          </Svg>
+        </TouchableOpacity>
+        <Text style={styles.title}>Friends</Text>
+      </View>
 
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Your Friends</Text>
-            <Text style={styles.countText}>
-              {MOCK_FRIENDS.length} friends
-            </Text>
-          </View>
-          <FlatList
-            data={MOCK_FRIENDS}
-            renderItem={({ item }) => (
-              <TouchableOpacity style={styles.friendRow} onPress={() => {}}>
-                <Avatar index={item.avatarIndex} size={44} />
-                <View style={styles.friendInfo}>
-                  <Text style={styles.friendName}>{item.name}</Text>
-                  <View style={styles.statusRow}>
-                    <View
-                      style={[
-                        styles.statusDot,
-                        item.status === "online"
-                          ? styles.statusOnline
-                          : item.status === "playing"
-                          ? styles.statusPlaying
-                          : styles.statusOffline,
-                      ]}
-                    />
-                    <Text style={styles.statusText}>
-                      {item.status === "online"
-                        ? "Online"
-                        : item.status === "playing"
-                        ? "In a match"
-                        : "Offline"}
-                    </Text>
-                  </View>
-                </View>
-                <GameButton
-                  title="Invite"
-                  variant="ghost"
-                  size="sm"
-                  onPress={() => {}}
+      <View style={styles.list}>
+        {FRIENDS.map((f) => (
+          <View key={f.uid} style={styles.friendRow}>
+            <View style={[styles.avatar, { backgroundColor: f.avatarColor }]}>
+              <Svg width={20} height={24} viewBox="0 0 28 34">
+                <Circle cx="14" cy="17" r="6" fill="#fff" />
+                <Path
+                  d="M8 16h12l4 16H4z"
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth={2}
                 />
-              </TouchableOpacity>
-            )}
-            keyExtractor={(item) => item.id}
-          />
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Add Friend</Text>
-          </View>
-          <View style={styles.addFriendRow}>
-            <View style={styles.inputWrap}>
-              <TextInputPlaceholder />
+              </Svg>
             </View>
-            <GameButton title="Add" variant="blue" onPress={() => {}} />
+            <View style={styles.info}>
+              <Text style={styles.friendName}>{f.name}</Text>
+              <View style={styles.statusWrap}>
+                <View
+                  style={[
+                    styles.statusDot,
+                    f.status === "online" && styles.statusOnline,
+                    f.status === "playing" && styles.statusPlaying,
+                  ]}
+                />
+                <Text style={styles.statusText}>
+                  {f.status === "online"
+                    ? "Online"
+                    : f.status === "playing"
+                      ? "Playing"
+                      : "Offline"}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity style={styles.inviteBtn} onPress={() => {}}>
+              <Text style={styles.inviteBtnText}>Invite</Text>
+            </TouchableOpacity>
           </View>
-          <Text style={styles.hintText}>
-            Share your room code with friends to play together.
-          </Text>
+        ))}
+        <View style={styles.addRow}>
+          <TouchableOpacity style={styles.addFriendBtn} onPress={() => {}}>
+            <Text style={styles.addFriendBtnText}>+ Add Friend</Text>
+          </TouchableOpacity>
         </View>
       </View>
     </View>
   );
 }
 
-function TextInputPlaceholder() {
-  return (
-    <View style={styles.fakeInput} />
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: {
-    flex: 1,
-    justifyContent: "flex-start",
-    padding: spacing[5],
-  },
-  header: {
+  topBar: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: spacing[5],
-    paddingHorizontal: spacing[4],
+    gap: 12,
+    marginTop: 20,
+    paddingHorizontal: 16,
   },
   backBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.blueDeeper,
+    backgroundColor: "#0A1F57",
     borderWidth: 2,
-    borderColor: colors.gold,
+    borderColor: "#F5B82E",
     alignItems: "center",
     justifyContent: "center",
-    marginRight: spacing[3],
   },
   title: {
+    flex: 1,
     fontFamily: "LilitaOne_400Regular",
-    fontSize: 32,
-    color: colors.text.primary,
+    fontSize: 28,
+    color: "#FFD34D",
   },
-  card: {
-    backgroundColor: colors.card.bg,
-    borderRadius: radii.lg,
-    borderWidth: 2,
-    borderColor: colors.card.border,
-    padding: spacing[5],
-    width: "100%",
-    maxWidth: 340,
-    alignSelf: "center",
-    marginBottom: spacing[4],
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: spacing[4],
-  },
-  sectionTitle: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 18,
-    color: colors.text.primary,
-  },
-  countText: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 14,
-    color: colors.text.secondary,
+  list: {
+    flex: 1,
+    paddingHorizontal: 16,
   },
   friendRow: {
+    height: 64,
+    borderRadius: 16,
+    backgroundColor: "#173F9E",
+    borderWidth: 2,
+    borderColor: "#4F7BE0",
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: colors.bg.elevated,
-    borderRadius: radii.md,
-    padding: spacing[3],
-    marginBottom: spacing[3],
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
+    gap: 12,
+    paddingHorizontal: 10,
+    marginBottom: 10,
   },
-  friendInfo: {
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 3,
+    borderColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  info: {
     flex: 1,
-    marginHorizontal: spacing[3],
   },
   friendName: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 15,
-    color: colors.text.primary,
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 19,
+    letterSpacing: 0.5,
+    color: "#fff",
   },
-  statusRow: {
+  statusWrap: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing[1],
-    marginTop: spacing[1],
+    gap: 6,
+    marginTop: 2,
   },
   statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#5C79C4",
   },
-  statusOnline: { backgroundColor: colors.success },
-  statusPlaying: { backgroundColor: colors.gold },
-  statusOffline: { backgroundColor: colors.text.disabled },
+  statusOnline: {
+    backgroundColor: "#22A858",
+  },
+  statusPlaying: {
+    backgroundColor: "#F5B82E",
+  },
   statusText: {
-    fontSize: 11,
-    color: colors.text.secondary,
-    fontFamily: "Nunito_700Bold",
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#DCE8FF",
   },
-  addFriendRow: {
+  inviteBtn: {
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 2,
+    borderColor: "#F5B82E",
+  },
+  inviteBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#fff",
+  },
+  addRow: {
+    paddingHorizontal: 16,
+    marginTop: 10,
+  },
+  addFriendBtn: {
     flexDirection: "row",
-    gap: spacing[2],
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: "#173F9E",
+    borderWidth: 2,
+    borderColor: "#7FA4F5",
+    justifyContent: "center",
   },
-  inputWrap: {
-    flex: 1,
-  },
-  fakeInput: {
-    height: 48,
-    backgroundColor: colors.bg.elevated,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.border.subtle,
-  },
-  hintText: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 13,
-    color: colors.text.muted,
-    textAlign: "center",
-    marginTop: spacing[3],
+  addFriendBtnText: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 20,
+    color: "#fff",
   },
 });

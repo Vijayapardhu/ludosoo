@@ -1,73 +1,23 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, FlatList, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Dimensions,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle, Rect, Path } from "react-native-svg";
-import { useAuth } from "../auth/AuthContext";
-import { GameSession } from "../ws/GameSession";
-import { GameButton } from "../components/ui/GameButton";
-import { colors, spacing, typography, radii } from "../theme";
+import { colors, spacing, radii } from "../theme";
 
-type RoomMode = {
-  key: string;
-  label: string;
-  desc: string;
-  playerCounts: number[];
-};
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
-const MODES: RoomMode[] = [
-  {
-    key: "classic",
-    label: "Classic",
-    desc: "Standard 4-player board",
-    playerCounts: [2, 3, 4],
-  },
-  {
-    key: "extended-6p-v1",
-    label: "Extended 6p",
-    desc: "Radial board · 6 players",
-    playerCounts: [6],
-  },
-  {
-    key: "extended-8p-v1",
-    label: "Extended 8p",
-    desc: "Radial board · 8 players",
-    playerCounts: [8],
-  },
-  {
-    key: "extended-5p-on-6p",
-    label: "5 on 6p",
-    desc: "5 players on 6p board",
-    playerCounts: [5],
-  },
-  {
-    key: "extended-7p-on-8p",
-    label: "7 on 8p",
-    desc: "7 players on 8p board",
-    playerCounts: [7],
-  },
-];
-
-export function CreateRoomScreen({
-  onBack,
-  onCreate,
-}: {
+type Props = {
   onBack: () => void;
   onCreate: (rulesetId: string, playerCount: number) => void;
-}): React.ReactNode {
-  const { user } = useAuth();
-  const [selectedMode, setSelectedMode] = useState<RoomMode>(MODES[0]);
-  const [playerCount, setPlayerCount] = useState<number>(4);
-  const [rulesetId, setRulesetId] = useState("classic-v1");
-  const [extraTurnOnSix, setExtraTurnOnSix] = useState(true);
-  const [threeSixesRule, setThreeSixesRule] = useState(true);
+};
 
-  const validCounts = selectedMode.playerCounts;
-  const isCountValid = validCounts.includes(playerCount);
-
-  const handleCreate = async () => {
-    if (!isCountValid) return;
-    onCreate(rulesetId, playerCount);
-  };
+export function CreateRoomScreen({ onBack, onCreate }: Props): React.ReactNode {
+  const [playerCount, setPlayerCount] = useState(4);
 
   return (
     <View style={styles.root}>
@@ -77,283 +27,150 @@ export function CreateRoomScreen({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.5}>
-              <Path d="M19 12H5M5 12l7 7M5 12l7-7" />
-            </Svg>
-          </TouchableOpacity>
-          <Text style={styles.title}>Create Room</Text>
+      <LinearGradient colors={["#1D52C9", "#0F2F82"]} style={styles.sheet} />
+      <View style={styles.sheetContent}>
+        <View style={styles.handle} />
+        <Text style={styles.title}>ONLINE</Text>
+        <Text style={styles.subtitle}>Players</Text>
+        <View style={styles.playerRow}>
+          {[2, 4, 5, 6].map((n) => (
+            <TouchableOpacity
+              key={n}
+              style={[
+                styles.playerChip,
+                playerCount === n && styles.playerChipSelected,
+              ]}
+              onPress={() => setPlayerCount(n)}
+            >
+              <Text style={styles.playerChipText}>{n}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Game Mode</Text>
-          <FlatList
-            data={MODES}
-            renderItem={({ item }) => {
-              const selected = selectedMode.key === item.key;
-              return (
-                <TouchableOpacity
-                  key={item.key}
-                  style={[
-                    styles.modeTile,
-                    selected && styles.modeTileSelected,
-                  ]}
-                  onPress={() => {
-                    setSelectedMode(item);
-                    const firstValid = item.playerCounts[0];
-                    setPlayerCount(firstValid);
-                    setRulesetId(item.key === "classic" ? "classic-v1" : item.key);
-                  }}
-                >
-                  <Text style={[styles.modeLabel, selected && styles.modeLabelSelected]}>
-                    {item.label}
-                  </Text>
-                  <Text style={styles.modeDesc}>{item.desc}</Text>
-                </TouchableOpacity>
-              );
-            }}
-            keyExtractor={(item) => item.key}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.modeList}
-          />
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Players</Text>
-          <View style={styles.chipRow}>
-            {[2, 3, 4, 5, 6, 7, 8].map((count) => {
-              const selected = playerCount === count;
-              const valid = validCounts.includes(count);
-              return (
-                <TouchableOpacity
-                  key={count}
-                  style={[
-                    styles.chip,
-                    selected && styles.chipSelected,
-                    !valid && styles.chipDisabled,
-                  ]}
-                  onPress={valid ? () => setPlayerCount(count) : undefined}
-                >
-                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                    {count}
-                  </Text>
-                  {!valid && <Text style={styles.chipLocked}>Locked</Text>}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          {!isCountValid && (
-            <Text style={styles.invalidCount}>
-              {selectedMode.label} only supports {validCounts.join(", ")} players
-            </Text>
-          )}
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Rules</Text>
-          <View style={styles.toggleRow}>
-            <ToggleRow
-              label="Extra turn on 6"
-              value={extraTurnOnSix}
-              onToggle={setExtraTurnOnSix}
-            />
-            <ToggleRow
-              label="3 sixes = skip turn"
-              value={threeSixesRule}
-              onToggle={setThreeSixesRule}
-            />
-          </View>
-        </View>
-
-        <GameButton
-          title="CREATE ROOM"
-          onPress={handleCreate}
-          disabled={!isCountValid}
-        />
+        <Text style={styles.note}>
+          You are matched with online players. Online games have 2, 4, 5 or 6
+          players.
+        </Text>
+        <TouchableOpacity
+          style={styles.btnPlay}
+          onPress={() => onCreate("classic-v1", playerCount)}
+        >
+          <Text style={styles.btnPlayText}>PLAY</Text>
+        </TouchableOpacity>
       </View>
-    </View>
-  );
-}
-
-function ToggleRow({
-  label,
-  value,
-  onToggle,
-}: {
-  label: string;
-  value: boolean;
-  onToggle: (v: boolean) => void;
-}) {
-  return (
-    <View style={styles.toggleRowItem}>
-      <Text style={styles.toggleLabel}>{label}</Text>
-      <TouchableOpacity
-        style={[styles.toggle, value && styles.toggleOn]}
-        onPress={() => onToggle(!value)}
-      >
-        <View style={styles.toggleKnob} />
-      </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: {
+  sheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopWidth: 3,
+    borderTopColor: "#F5B82E",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: "#1D52C9",
+    paddingTop: 44,
+    paddingHorizontal: 16,
+    paddingBottom: 30,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 24,
+  },
+  sheetContent: {
     flex: 1,
-    justifyContent: "center",
-    padding: spacing[5],
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: spacing[5],
-    paddingHorizontal: spacing[4],
-  },
-  backBtn: {
+  handle: {
+    position: "absolute",
+    top: 8,
+    left: SCREEN_WIDTH / 2 - 22,
     width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.blueDeeper,
-    borderWidth: 2,
-    borderColor: colors.gold,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: spacing[3],
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: "#7FA4F5",
   },
   title: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 32,
-    color: colors.text.primary,
-  },
-  card: {
-    backgroundColor: colors.card.bg,
-    borderRadius: radii.lg,
-    borderWidth: 2,
-    borderColor: colors.card.border,
-    padding: spacing[5],
-    width: "100%",
-    maxWidth: 340,
-    alignSelf: "center",
-    marginBottom: spacing[4],
-  },
-  sectionTitle: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 18,
-    color: colors.text.primary,
-    marginBottom: spacing[3],
-  },
-  modeList: {
-    paddingHorizontal: -spacing[2],
-  },
-  modeTile: {
-    width: 120,
-    padding: spacing[4],
-    borderRadius: radii.lg,
-    backgroundColor: colors.bg.elevated,
-    borderWidth: 2,
-    borderColor: colors.border.subtle,
-    marginHorizontal: spacing[2],
-  },
-  modeTileSelected: {
-    borderColor: colors.gold,
-    backgroundColor: colors.card.highlight,
-  },
-  modeLabel: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 20,
-    color: colors.text.primary,
-    marginBottom: spacing[1],
-  },
-  modeLabelSelected: {
-    color: colors.gold,
-  },
-  modeDesc: {
-    fontSize: 12,
-    color: colors.text.muted,
-    fontFamily: "Nunito_700Bold",
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: spacing[2],
-  },
-  chip: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.bg.elevated,
-    borderWidth: 2,
-    borderColor: colors.border.subtle,
-  },
-  chipSelected: {
-    borderColor: colors.gold,
-    backgroundColor: colors.card.highlight,
-  },
-  chipDisabled: {
-    borderColor: colors.border.subtle,
-    opacity: 0.5,
-  },
-  chipText: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 20,
-    color: colors.text.primary,
-  },
-  chipTextSelected: {
-    color: colors.gold,
-  },
-  chipLocked: {
     position: "absolute",
-    bottom: -14,
-    fontSize: 10,
-    color: colors.text.muted,
-    fontFamily: "Nunito_700Bold",
+    top: -19,
+    left: SCREEN_WIDTH / 2,
+    transform: [{ translateX: -SCREEN_WIDTH / 2 }],
+    backgroundColor: "#D7263D",
+    color: "#fff",
+    paddingHorizontal: 32,
+    paddingVertical: 5,
+    borderRadius: 6,
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 22,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
   },
-  invalidCount: {
-    fontFamily: "Nunito_700Bold",
+  subtitle: {
     fontSize: 13,
-    color: colors.error,
-    marginTop: spacing[2],
-    textAlign: "center",
+    fontWeight: "800",
+    color: "#DCE8FF",
+    marginTop: 12,
+    marginBottom: 6,
   },
-  toggleRow: {
+  playerRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    gap: 10,
+    marginBottom: 10,
   },
-  toggleRowItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing[3],
-  },
-  toggleLabel: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 14,
-    color: colors.text.primary,
-  },
-  toggle: {
-    width: 44,
-    height: 24,
+  playerChip: {
+    flex: 1,
+    height: 48,
     borderRadius: 12,
-    backgroundColor: colors.border.subtle,
+    backgroundColor: "#173F9E",
     borderWidth: 2,
-    borderColor: colors.gold,
+    borderColor: "#7FA4F5",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
   },
-  toggleOn: {
-    backgroundColor: colors.gold,
+  playerChipSelected: {
+    backgroundColor: "#E59A0B",
+    borderColor: "#fff3c4",
   },
-  toggleKnob: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: "#fff",
-    position: "absolute",
-    left: 2,
-    top: 2,
+  playerChipText: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 20,
+    letterSpacing: 0.5,
+    color: "#fff",
+  },
+  note: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#DCE8FF",
+    marginBottom: 14,
+  },
+  btnPlay: {
+    width: "100%",
+    height: 56,
+    marginTop: 18,
+    borderRadius: 14,
+    backgroundColor: "#E59A0B",
+    borderWidth: 3,
+    borderColor: "#fff3c4",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+  },
+  btnPlayText: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 24,
+    letterSpacing: 0.5,
+    color: "#2B1A00",
   },
 });

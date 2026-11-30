@@ -1,58 +1,34 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, TextInput } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Dimensions,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle, Path } from "react-native-svg";
-import { useAuth } from "../auth/AuthContext";
-import { GameSession } from "../ws/GameSession";
-import { GameButton } from "../components/ui/GameButton";
-import { colors, spacing, typography, radii } from "../theme";
+import { colors, spacing, radii } from "../theme";
 
-export function JoinRoomScreen({
-  onBack,
-  onJoin,
-}: {
-  onBack: () => void;
-  onJoin: (roomId: string) => void;
-}): React.ReactNode {
-  const [roomId, setRoomId] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [isJoining, setIsJoining] = useState(false);
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
-  const digits = roomId.split("").map((d) => d || "");
+type Props = { onBack: () => void; onJoin: (roomId: string) => void };
 
-  const handleDigitChange = (index: number, value: string) => {
-    const digitsArr = digits;
-    digitsArr[index] = value.slice(-1);
-    setRoomId(digitsArr.join(""));
-    if (value && index < 5) {
-      // move focus to next input handled by autoFocus via key
-    }
+export function JoinRoomScreen({ onBack, onJoin }: Props): React.ReactNode {
+  const [code, setCode] = useState("");
+  const [pasteFocused, setPasteFocused] = useState(false);
+
+  const digits = code.split("").slice(0, 6);
+
+  const handleDigitPress = (digit: string) => {
+    if (code.length < 6) setCode(code + digit);
   };
 
-  const handlePaste = (text: string) => {
-    const digitsOnly = text.replace(/\D/g, "").slice(0, 6);
-    setRoomId(digitsOnly.padEnd(6, ""));
+  const handleBackspace = () => {
+    setCode(code.slice(0, -1));
   };
 
-  const handleDelete = (index: number) => {
-    const digitsArr = digits;
-    digitsArr[index] = "";
-    setRoomId(digitsArr.join(""));
-  };
-
-  const handleJoin = async () => {
-    if (roomId.length !== 6) {
-      setError("Enter a 6-digit room code");
-      return;
-    }
-    setIsJoining(true);
-    try {
-      onJoin(roomId);
-    } catch (e) {
-      setError((e as Error).message || "Failed to join room");
-    } finally {
-      setIsJoining(false);
-    }
+  const handlePaste = () => {
+    setPasteFocused(true);
   };
 
   return (
@@ -63,80 +39,48 @@ export function JoinRoomScreen({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.5}>
-              <Path d="M19 12H5M5 12l7 7M5 12l7-7" />
-            </Svg>
+      <LinearGradient colors={["#1D52C9", "#0F2F82"]} style={styles.sheet} />
+      <View style={styles.sheetContent}>
+        <View style={styles.handle} />
+        <Text style={styles.title}>FRIENDS</Text>
+        <View style={styles.segControl}>
+          <TouchableOpacity
+            style={[styles.segBtn, styles.segBtnActive]}
+            onPress={handleBackspace}
+          >
+            <Text style={styles.segBtnText}>Create Room</Text>
           </TouchableOpacity>
-          <Text style={styles.title}>Join Room</Text>
+          <TouchableOpacity style={styles.segBtn} onPress={handleBackspace}>
+            <Text style={styles.segBtnText}>Join Room</Text>
+          </TouchableOpacity>
         </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Enter Room Code</Text>
-          <View style={styles.digitRow}>
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <TouchableOpacity
-                key={i}
-                style={styles.digitBox}
-                onPress={() => {
-                  // Focus handled by autoFocus on first empty
-                }}
-              >
-                <TextInput
-                  autoFocus={i === 0 && digits[i] === ""}
-                  maxLength={1}
-                  value={digits[i]}
-                  onChangeText={(v) => handleDigitChange(i, v)}
-                  onBlur={() => {
-                    // Move focus to next empty digit
-                    const nextEmpty = digits.findIndex((d, idx) => idx >= i && d === "");
-                    if (nextEmpty !== -1) {
-                      // Auto-focus handled by React; this is a hint
-                    }
-                  }}
-                  onKeyPress={({ nativeEvent }) => {
-                    if (nativeEvent.key === "Backspace" && !digits[i]) {
-                      handleDelete(i > 0 ? i - 1 : i);
-                    }
-                  }}
-                  style={styles.digitInput}
-                  keyboardType="numeric"
-                  showSoftInputOnFocus={false}
-                />
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Text style={styles.digitHint}>Enter 6-digit room code</Text>
-          {error && (
-            <View style={styles.errorWrap}>
-              <Text style={styles.errorText}>{error}</Text>
+        <Text style={styles.label}>Room code</Text>
+        <View style={styles.digitRow}>
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <View
+              key={i}
+              style={[styles.digit, i < digits.length && styles.digitFilled]}
+            >
+              {i < digits.length && (
+                <Text style={styles.digitText}>{digits[i]}</Text>
+              )}
             </View>
-          )}
-          <GameButton
-            title="JOIN ROOM"
-            onPress={handleJoin}
-            disabled={isJoining || roomId.length !== 6}
-            loading={isJoining}
-          />
+          ))}
         </View>
-
-        <View style={styles.or}>
-          <Text style={styles.orText}>OR</Text>
+        <Text style={styles.note}>
+          Enter the 6-digit code from your friend, or paste it.
+        </Text>
+        <View style={styles.pasteRow}>
+          <TouchableOpacity style={styles.pasteBtn} onPress={handlePaste}>
+            <Text style={styles.pasteBtnText}>Paste Code</Text>
+          </TouchableOpacity>
         </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Create New Room</Text>
-          <Text style={styles.subtitle}>
-            Create a private room and share the 6-digit code with friends.
-          </Text>
-          <GameButton
-            title="CREATE ROOM"
-            variant="blue"
-            onPress={onBack}
-          />
-        </View>
+        <TouchableOpacity
+          style={styles.btnJoin}
+          onPress={() => code.length === 6 && onJoin(code)}
+        >
+          <Text style={styles.btnJoinText}>JOIN</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -144,106 +88,154 @@ export function JoinRoomScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: {
-    flex: 1,
-    justifyContent: "center",
-    padding: spacing[5],
+  sheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopWidth: 3,
+    borderTopColor: "#F5B82E",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: "#1D52C9",
+    paddingTop: 44,
+    paddingHorizontal: 16,
+    paddingBottom: 30,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 24,
   },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: spacing[5],
-    paddingHorizontal: spacing[4],
-  },
-  backBtn: {
+  sheetContent: { flex: 1 },
+  handle: {
+    position: "absolute",
+    top: 8,
+    left: SCREEN_WIDTH / 2 - 22,
     width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.blueDeeper,
-    borderWidth: 2,
-    borderColor: colors.gold,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: spacing[3],
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: "#7FA4F5",
   },
   title: {
+    position: "absolute",
+    top: -19,
+    left: SCREEN_WIDTH / 2,
+    transform: [{ translateX: -SCREEN_WIDTH / 2 }],
+    backgroundColor: "#D7263D",
+    color: "#fff",
+    paddingHorizontal: 32,
+    paddingVertical: 5,
+    borderRadius: 6,
     fontFamily: "LilitaOne_400Regular",
-    fontSize: 32,
-    color: colors.text.primary,
+    fontSize: 22,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
   },
-  card: {
-    backgroundColor: colors.card.bg,
-    borderRadius: radii.lg,
-    borderWidth: 2,
-    borderColor: colors.card.border,
-    padding: spacing[5],
-    width: "100%",
-    maxWidth: 340,
-    alignSelf: "center",
-    marginBottom: spacing[4],
+  segControl: {
+    flexDirection: "row",
+    backgroundColor: "#0A1F57",
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+    marginTop: 12,
+    marginBottom: 14,
   },
-  sectionTitle: {
-    fontFamily: "Nunito_800ExtraBold",
+  segBtn: {
+    flex: 1,
+    height: 40,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  segBtnActive: {
+    backgroundColor: "#F5B82E",
+  },
+  segBtnText: {
+    fontFamily: "LilitaOne_400Regular",
     fontSize: 18,
-    color: colors.text.primary,
-    marginBottom: spacing[3],
+    color: "#B9CBF5",
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#DCE8FF",
+    marginBottom: 6,
   },
   digitRow: {
     flexDirection: "row",
-    justifyContent: "center",
-    gap: spacing[2],
-    marginBottom: spacing[3],
+    gap: 8,
+    justifyContent: "space-between",
+    marginBottom: 10,
   },
-  digitBox: {
-    width: 56,
-    height: 56,
-    borderRadius: radii.lg,
+  digit: {
+    width: 46,
+    height: 58,
+    borderRadius: 12,
+    backgroundColor: "#F4F7FF",
+    borderWidth: 3,
+    borderColor: "#7FA4F5",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.bg.elevated,
-    borderWidth: 2,
-    borderColor: colors.border.subtle,
   },
-  digitInput: {
+  digitFilled: {
+    borderColor: "#F5B82E",
+  },
+  digitText: {
     fontFamily: "LilitaOne_400Regular",
-    fontSize: 28,
-    color: colors.text.primary,
-    textAlign: "center",
-    width: "100%",
-    height: "100%",
+    fontWeight: "400",
+    fontSize: 20,
+    color: "#2B1A00",
   },
-  digitHint: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 13,
-    color: colors.text.muted,
-    marginBottom: spacing[3],
-    textAlign: "center",
+  note: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#DCE8FF",
+    marginBottom: 14,
   },
-  errorWrap: {
-    marginBottom: spacing[3],
+  pasteRow: {
+    marginTop: 14,
   },
-  errorText: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 13,
-    color: colors.error,
-    textAlign: "center",
-    marginBottom: spacing[2],
-  },
-  or: {
+  pasteBtn: {
     flexDirection: "row",
     alignItems: "center",
-    marginVertical: spacing[4],
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: "#173F9E",
+    borderWidth: 2,
+    borderColor: "#7FA4F5",
+    justifyContent: "center",
+    paddingHorizontal: 10,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
   },
-  orText: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 14,
-    color: colors.text.muted,
+  pasteBtnText: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 17,
+    color: "#fff",
   },
-  subtitle: {
-    fontFamily: "Nunito_700Bold",
-    fontSize: 13,
-    color: colors.text.secondary,
-    marginBottom: spacing[3],
-    textAlign: "center",
+  btnJoin: {
+    width: "100%",
+    height: 56,
+    marginTop: 18,
+    borderRadius: 14,
+    backgroundColor: "#E59A0B",
+    borderWidth: 3,
+    borderColor: "#fff3c4",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+  },
+  btnJoinText: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 24,
+    letterSpacing: 0.5,
+    color: "#2B1A00",
   },
 });

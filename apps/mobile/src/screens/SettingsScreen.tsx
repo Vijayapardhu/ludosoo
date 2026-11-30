@@ -1,37 +1,25 @@
-import React, { useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import React from "react";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Dimensions,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle, Path } from "react-native-svg";
-import Haptics, { ImpactFeedbackStyle } from "expo-haptics";
-import { GameButton } from "../components/ui/GameButton";
-import { colors, spacing, typography, radii } from "../theme";
+import Svg, { Path } from "react-native-svg";
+import { colors, spacing, radii, typography } from "../theme";
+
+const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+const BACK_PATH = "M10 6l-6 6 6 6M4 12h10a6 6 0 0 1 6 6";
+const CHEVRON_PATH = "M9 5l7 7-7 7";
 
 export function SettingsScreen({
   onBack,
 }: {
   onBack: () => void;
 }): React.ReactNode {
-  const [sound, setSound] = useState(true);
-  const [haptics, setHaptics] = useState(true);
-
-  const toggleSound = async () => {
-    const next = !sound;
-    setSound(next);
-    if (next) {
-      await Haptics.impactAsync(ImpactFeedbackStyle.Light);
-    }
-  };
-
-  const toggleHaptics = async () => {
-    setHaptics((prev) => {
-      const next = !prev;
-      if (next) {
-        void Haptics.impactAsync(ImpactFeedbackStyle.Light);
-      }
-      return next;
-    });
-  };
-
   return (
     <View style={styles.root}>
       <LinearGradient
@@ -40,190 +28,170 @@ export function SettingsScreen({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.5}>
-              <Path d="M19 12H5M5 12l7 7M5 12l7-7" />
-            </Svg>
-          </TouchableOpacity>
-          <Text style={styles.title}>Settings</Text>
+      <View style={styles.card}>
+        <Text style={styles.badge}>SETTINGS</Text>
+        <View style={styles.section}>
+          <SettingsRow label="Sound effects" toggled />
+          <SettingsRow label="Music" toggled />
+          <SettingsRow label="Haptics" toggled />
+          <SettingsRow label="Language: English" chevron />
+          <SettingsRow label="Link Google account" chevron />
+          <SettingsRow label="Terms and Privacy" chevron />
+          <SettingsRow label="Version" value="1.0.0" />
         </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Audio</Text>
-          <SettingRow
-            label="Sound effects"
-            subtitle="Tap sounds and match audio"
-            value={sound}
-            onToggle={toggleSound}
-          />
-          <SettingRow
-            label="Haptics"
-            subtitle="Vibration on roll and move"
-            value={haptics}
-            onToggle={toggleHaptics}
-          />
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Account</Text>
-          <SettingRow
-            label="FCM Token"
-            subtitle="Copy device push token"
-            onPress={() => {}}
-            accessory={true}
-          />
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>About</Text>
-          <SettingRow
-            label="Version"
-            subtitle="v1.0.0 · Android"
-            accessory={true}
-          />
-          <SettingRow
-            label="Ludosoo Team"
-            subtitle="A fair dice strategy game"
-            onPress={() => {}}
-            accessory={true}
-          />
-        </View>
+        <TouchableOpacity style={styles.btnSignOut} onPress={() => {}}>
+          <Text style={styles.btnSignOutText}>Sign Out</Text>
+        </TouchableOpacity>
       </View>
+      <TouchableOpacity style={styles.backBtn} onPress={onBack}>
+        <Svg
+          width={30}
+          height={30}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#2B1A00"
+          strokeWidth={3}
+        >
+          <Path d={BACK_PATH} />
+        </Svg>
+      </TouchableOpacity>
     </View>
   );
 }
 
-function SettingRow({
+function SettingsRow({
   label,
-  subtitle,
+  toggled,
+  chevron,
   value,
-  onToggle,
-  onPress,
-  accessory,
 }: {
   label: string;
-  subtitle?: string;
-  value?: boolean;
-  onToggle?: () => void;
-  onPress?: () => void;
-  accessory?: boolean;
+  toggled?: boolean;
+  chevron?: boolean;
+  value?: string;
 }) {
   return (
-    <TouchableOpacity
-      style={styles.row}
-      onPress={onPress ?? (onToggle ? onToggle : undefined)}
-      accessible
-      accessibilityRole="button"
-    >
-      <View style={styles.rowContent}>
-        <View>
-          <Text style={styles.rowLabel}>{label}</Text>
-          {subtitle && <Text style={styles.rowSub}>{subtitle}</Text>}
-        </View>
-        {accessory ? (
-          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.text.muted} strokeWidth={2}>
-            <Path d="M9 6l6 6M15 6l-6 6M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-          </Svg>
-        ) : value !== undefined ? (
-          <TouchableOpacity style={[styles.toggle, value && styles.toggleOn]}>
-            <View style={styles.toggleKnob} />
-          </TouchableOpacity>
-        ) : null}
-      </View>
-    </TouchableOpacity>
+    <View style={styles.row}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      {toggled ? (
+        <View style={styles.toggle} />
+      ) : chevron ? (
+        <Svg
+          width={20}
+          height={20}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#DCE8FF"
+          strokeWidth={3}
+        >
+          <Path d={CHEVRON_PATH} />
+        </Svg>
+      ) : value ? (
+        <Text style={styles.rowValue}>{value}</Text>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: {
-    flex: 1,
-    justifyContent: "center",
-    padding: spacing[5],
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: spacing[5],
-    paddingHorizontal: spacing[4],
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.blueDeeper,
-    borderWidth: 2,
-    borderColor: colors.gold,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: spacing[3],
-  },
-  title: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 32,
-    color: colors.text.primary,
-  },
   card: {
-    backgroundColor: colors.card.bg,
-    borderRadius: radii.lg,
-    borderWidth: 2,
-    borderColor: colors.card.border,
-    padding: spacing[5],
-    width: "100%",
-    maxWidth: 340,
-    alignSelf: "center",
-    marginBottom: spacing[4],
+    position: "absolute",
+    top: 44,
+    left: 16,
+    right: 16,
+    bottom: 96,
+    borderRadius: 22,
+    backgroundColor: "#173F9E",
+    borderWidth: 3,
+    borderColor: "#F5B82E",
+    paddingTop: 38,
+    paddingHorizontal: 14,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 18,
   },
-  sectionTitle: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 18,
-    color: colors.text.primary,
-    marginBottom: spacing[3],
+  badge: {
+    position: "absolute",
+    top: -19,
+    left: SCREEN_WIDTH / 2,
+    transform: [{ translateX: -SCREEN_WIDTH / 2 }],
+    backgroundColor: "#D7263D",
+    color: "#fff",
+    paddingHorizontal: 34,
+    paddingVertical: 5,
+    borderRadius: 6,
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+  },
+  section: {
+    gap: 8,
   },
   row: {
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: "#173F9E",
+    borderWidth: 2,
+    borderColor: "#4F7BE0",
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: spacing[3],
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border.subtle,
-  },
-  rowContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flex: 1,
+    gap: 12,
+    paddingHorizontal: 10,
+    marginBottom: 8,
   },
   rowLabel: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 15,
-    color: colors.text.primary,
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#fff",
   },
-  rowSub: {
+  rowValue: {
     fontSize: 12,
-    color: colors.text.muted,
-    fontFamily: "Nunito_700Bold",
+    fontWeight: "800",
+    color: "#DCE8FF",
   },
   toggle: {
-    width: 44,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.border.subtle,
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#22A858",
+  },
+  btnSignOut: {
+    width: "100%",
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: "#0A1F57",
     borderWidth: 2,
-    borderColor: colors.gold,
+    borderColor: "#FF6B7A",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 10,
   },
-  toggleOn: {
-    backgroundColor: colors.gold,
+  btnSignOutText: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 19,
+    letterSpacing: 0.5,
+    color: "#FFB3BB",
   },
-  toggleKnob: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: "#fff",
+  backBtn: {
     position: "absolute",
-    left: 2,
-    top: 2,
+    left: 16,
+    bottom: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: "#E59A0B",
+    borderWidth: 3,
+    borderColor: "#fff3c4",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
   },
 });

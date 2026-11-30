@@ -7,10 +7,17 @@ import {
   Platform,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle, Rect, Path, Defs, Pattern } from "react-native-svg";
+import Svg, {
+  Circle,
+  Rect,
+  Path,
+  Defs,
+  Pattern,
+  Polyline,
+  G,
+} from "react-native-svg";
 import { useAuth } from "../auth/AuthContext";
 import { GameSession } from "../ws/GameSession";
-import { GameButton } from "../components/ui/GameButton";
 import { GameTile } from "../components/ui/GameTile";
 import { Toast } from "../components/ui/Toast";
 import { Avatar } from "../components/ui/Avatar";
@@ -39,7 +46,7 @@ const MODES: Mode[] = [
   {
     key: "team",
     label: "TEAM UP",
-    desc: "2v2 / 3v3 / 4v4",
+    desc: "2 friends + 2 online, or 4 friends",
     icon: "team",
     locked: true,
     badge: "SOON",
@@ -70,32 +77,39 @@ const MODES: Mode[] = [
   },
 ];
 
-function Icon({ name }: { name: string }) {
-  const stroke = "#fff";
+function ModeIcon({
+  name,
+  size = 28,
+  stroke = "#fff",
+}: {
+  name: string;
+  size?: number;
+  stroke?: string;
+}) {
   if (name === "globe") {
     return (
       <Svg
-        width={46}
-        height={46}
+        width={size}
+        height={size}
         viewBox="0 0 24 24"
         fill="none"
         stroke={stroke}
-        strokeWidth={1.8}
+        strokeWidth={1.6}
       >
         <Circle cx="12" cy="12" r="9" />
-        <Path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+        <Path d="M3 12h18M12 3v18M4.93 4.93l14.14 14.14M19.07 4.93l-14.14 14.14" />
       </Svg>
     );
   }
   if (name === "team") {
     return (
       <Svg
-        width={46}
-        height={46}
+        width={size}
+        height={size}
         viewBox="0 0 24 24"
         fill="none"
         stroke={stroke}
-        strokeWidth={1.8}
+        strokeWidth={1.6}
       >
         <Circle cx="8" cy="8" r="3" />
         <Circle cx="16" cy="8" r="3" />
@@ -106,12 +120,12 @@ function Icon({ name }: { name: string }) {
   if (name === "heart") {
     return (
       <Svg
-        width={46}
-        height={46}
+        width={size}
+        height={size}
         viewBox="0 0 24 24"
-        fill="#E53946"
-        stroke="#fff"
-        strokeWidth={1.5}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={1.6}
       >
         <Path d="M12 21s-8-5-9.5-10A5 5 0 0 1 12 7a5 5 0 0 1 9.5 4C20 16 12 21 12 21z" />
       </Svg>
@@ -120,12 +134,12 @@ function Icon({ name }: { name: string }) {
   if (name === "computer") {
     return (
       <Svg
-        width={44}
-        height={44}
+        width={size}
+        height={size}
         viewBox="0 0 24 24"
         fill="none"
         stroke={stroke}
-        strokeWidth={1.8}
+        strokeWidth={1.6}
       >
         <Rect x="3" y="4" width="18" height="12" rx="2" />
         <Path d="M8 20h8M12 16v4" />
@@ -135,12 +149,12 @@ function Icon({ name }: { name: string }) {
   if (name === "phones") {
     return (
       <Svg
-        width={44}
-        height={44}
+        width={size}
+        height={size}
         viewBox="0 0 24 24"
         fill="none"
         stroke={stroke}
-        strokeWidth={1.8}
+        strokeWidth={1.6}
       >
         <Rect x="2" y="6" width="8" height="13" rx="2" />
         <Rect x="14" y="6" width="8" height="13" rx="2" />
@@ -150,18 +164,13 @@ function Icon({ name }: { name: string }) {
   }
   return (
     <Svg
-      width={36}
-      height={36}
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke={stroke}
-      strokeWidth={1.8}
-    >
-      <Rect x="3" y="3" width="18" height="18" rx="4" />
-      <Circle cx="8" cy="8" r="1.3" fill="#fff" />
-      <Circle cx="16" cy="16" r="1.3" fill="#fff" />
-      <Circle cx="12" cy="12" r="1.3" fill="#fff" />
-    </Svg>
+      strokeWidth={1.6}
+    />
   );
 }
 
@@ -170,31 +179,52 @@ export function HomeScreen({
   onProfile,
   onSettings,
   onFriends,
+  onTeamUp,
+  onComputer,
+  onPassNPlay,
 }: {
   onPlay?: () => void;
   onProfile?: () => void;
   onSettings?: () => void;
   onFriends?: () => void;
+  onTeamUp?: () => void;
+  onComputer?: () => void;
+  onPassNPlay?: () => void;
 }): React.ReactNode {
   const { user, isGuest } = useAuth();
+  const [selectedMode, setSelectedMode] = useState<string | null>(null);
   const [toast, setToast] = useState<{
     message: string;
     kind: "info" | "success" | "error" | "warn";
   } | null>(null);
 
-  const showToast = (message: string, kind: "info" | "success" | "error" | "warn" = "info") => {
+  const showToast = (
+    message: string,
+    kind: "info" | "success" | "error" | "warn" = "info",
+  ) => {
     setToast({ message, kind });
     setTimeout(() => setToast(null), 3000);
   };
 
+  const isSelected = (key: string) => selectedMode === key;
+
   const onTilePress = (key: string) => {
     if (key === "friends") {
+      setSelectedMode(null);
       onPlay?.();
+    } else if (key === "team") {
+      setSelectedMode(null);
+      onTeamUp?.();
+    } else if (key === "computer") {
+      setSelectedMode(null);
+      onComputer?.();
+    } else if (key === "passnplay") {
+      setSelectedMode(null);
+      onPassNPlay?.();
+    } else if (isSelected(key)) {
+      setSelectedMode(null);
     } else {
-      showToast(
-        key === "passnplay" ? "PASS N PLAY coming soon" : key.toUpperCase() + " coming soon",
-        "info",
-      );
+      setSelectedMode(key);
     }
   };
 
@@ -216,12 +246,24 @@ export function HomeScreen({
             id="checker"
             x="0"
             y="0"
-            width="72"
-            height="72"
+            width={72}
+            height={72}
             patternUnits="userSpaceOnUse"
           >
-            <Rect x="0" y="0" width="36" height="36" fill="rgba(255,255,255,0.03)" />
-            <Rect x="36" y="36" width="36" height="36" fill="rgba(255,255,255,0.03)" />
+            <Rect
+              x="0"
+              y="0"
+              width={36}
+              height={36}
+              fill="rgba(255,255,255,0.03)"
+            />
+            <Rect
+              x="36"
+              y="36"
+              width={36}
+              height={36}
+              fill="rgba(255,255,255,0.03)"
+            />
           </Pattern>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#checker)" />
@@ -279,43 +321,119 @@ export function HomeScreen({
       <View style={styles.logoWrap}>
         <View style={styles.pawns}>
           {["#E53946", "#22A858", "#FFD21F", "#2BA3F5"].map((c, i) => (
-            <Svg key={i} width={30} height={38} viewBox="0 0 28 34">
-              <Path
-                d="M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z"
-                fill={c}
-                stroke="#fff"
-                strokeWidth={2}
-              />
-            </Svg>
+            <View key={i} style={[styles.pawn, { backgroundColor: c }]} />
           ))}
         </View>
         <Text style={styles.logo}>LUDOSOO</Text>
         <Text style={styles.tagline}>Fair dice. Real strategy.</Text>
       </View>
 
-      {/* Tiles */}
+      {/* Checkbox-style mode tiles */}
       <View style={styles.tilesGrid}>
         {MODES.filter((m) => !m.wide).map((m) => (
-          <GameTile
+          <TouchableOpacity
             key={m.key}
-            label={m.label}
-            icon={<Icon name={m.icon} />}
-            locked={m.locked}
-            badge={m.badge}
+            style={[
+              styles.modeTile,
+              isSelected(m.key) && styles.modeTileSelected,
+              m.locked && styles.modeTileLocked,
+            ]}
             onPress={() => onTilePress(m.key)}
-          />
+          >
+            <ModeIcon
+              name={m.icon}
+              size={28}
+              stroke={isSelected(m.key) ? colors.gold : colors.text.muted}
+            />
+            <View style={styles.modeInfo}>
+              <Text
+                style={[
+                  styles.modeLabel,
+                  isSelected(m.key) && styles.modeLabelSelected,
+                ]}
+              >
+                {m.label}
+              </Text>
+              <Text
+                style={[
+                  styles.modeDesc,
+                  isSelected(m.key) && styles.modeDescSelected,
+                ]}
+              >
+                {m.desc}
+              </Text>
+            </View>
+            {m.badge && (
+              <View style={[styles.badge, m.locked && styles.badgeLocked]}>
+                <Text style={styles.badgeText}>{m.badge}</Text>
+              </View>
+            )}
+            {isSelected(m.key) && (
+              <Svg
+                width={20}
+                height={20}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke={colors.gold}
+                strokeWidth={3}
+              >
+                <Polyline points="20 6 9 17 4 12" />
+              </Svg>
+            )}
+          </TouchableOpacity>
         ))}
       </View>
       {MODES.filter((m) => m.wide).map((m) => (
-        <GameTile
+        <TouchableOpacity
           key={m.key}
-          label={m.label}
-          icon={<Icon name={m.icon} />}
-          locked={m.locked}
-          badge={m.badge}
-          wide
+          style={[
+            styles.modeTileWide,
+            isSelected(m.key) && styles.modeTileSelected,
+            m.locked && styles.modeTileLocked,
+          ]}
           onPress={() => onTilePress(m.key)}
-        />
+        >
+          <ModeIcon
+            name={m.icon}
+            size={28}
+            stroke={isSelected(m.key) ? colors.gold : colors.text.muted}
+          />
+          <View style={styles.modeInfoWide}>
+            <Text
+              style={[
+                styles.modeLabel,
+                isSelected(m.key) && styles.modeLabelSelected,
+              ]}
+            >
+              {m.label}
+            </Text>
+            <Text
+              style={[
+                styles.modeDesc,
+                isSelected(m.key) && styles.modeDescSelected,
+              ]}
+            >
+              {m.desc}
+            </Text>
+          </View>
+          {m.badge && (
+            <View style={[styles.badge, m.locked && styles.badgeLocked]}>
+              <Text style={styles.badgeText}>{m.badge}</Text>
+            </View>
+          )}
+          {isSelected(m.key) && (
+            <Svg
+              width={20}
+              height={20}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={colors.gold}
+              strokeWidth={3}
+            >
+              <Polyline points="20 6 9 17 4 12" />
+            </Svg>
+          )}
+        </TouchableOpacity>
       ))}
 
       {/* Fairness banner */}
@@ -372,10 +490,10 @@ export function HomeScreen({
                 <Path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
               )}
               {t.icon === "friends" && (
-                <g>
+                <G>
                   <Circle cx="8" cy="8" r="3" />
                   <Circle cx="16" cy="8" r="3" />
-                </g>
+                </G>
               )}
               {t.icon === "profile" && <Circle cx="12" cy="8" r="4" />}
             </Svg>
@@ -449,6 +567,13 @@ const styles = StyleSheet.create({
     height: 38,
     justifyContent: "center",
   },
+  pawn: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: "#fff",
+  },
   logo: {
     fontFamily: "LilitaOne_400Regular",
     fontSize: 56,
@@ -472,6 +597,85 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginTop: spacing[6],
     paddingHorizontal: spacing[4],
+  },
+  modeTile: {
+    width: 110,
+    height: 144,
+    borderRadius: radii.lg,
+    borderWidth: 2,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.card.bg,
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    padding: spacing[4],
+    marginBottom: spacing[3],
+  },
+  modeTileSelected: {
+    borderColor: colors.gold,
+    backgroundColor: colors.card.highlight,
+  },
+  modeTileLocked: {
+    opacity: 0.6,
+  },
+  modeTileWide: {
+    width: 172,
+    height: 128,
+    borderRadius: radii.lg,
+    borderWidth: 2,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.card.bg,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3],
+    marginBottom: spacing[3],
+  },
+  modeInfo: {
+    alignItems: "center",
+  },
+  modeInfoWide: {
+    flex: 1,
+    marginLeft: spacing[4],
+  },
+  modeLabel: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: colors.text.primary,
+    fontFamily: "Nunito_800ExtraBold",
+  },
+  modeLabelSelected: {
+    color: colors.gold,
+  },
+  modeDesc: {
+    fontSize: 11,
+    color: colors.text.secondary,
+    marginTop: 2,
+    fontFamily: "Nunito_700Bold",
+    textAlign: "center",
+  },
+  modeDescSelected: {
+    color: colors.text.muted,
+  },
+  badge: {
+    position: "absolute",
+    top: -11,
+    right: -6,
+    backgroundColor: "#0A1F57",
+    borderWidth: 2,
+    borderColor: "#F5B82E",
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+  },
+  badgeLocked: {
+    backgroundColor: colors.text.muted,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#fff",
   },
   fairnessBanner: {
     flexDirection: "row",

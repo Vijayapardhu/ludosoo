@@ -19,6 +19,17 @@ import { LobbyScreen } from "./src/screens/LobbyScreen";
 import { ResultScreen } from "./src/screens/ResultScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { FriendsScreen } from "./src/screens/FriendsScreen";
+import { TeamUpScreen } from "./src/screens/TeamUpScreen";
+import { ComputerScreen } from "./src/screens/ComputerScreen";
+import { PassNPlayScreen } from "./src/screens/PassNPlayScreen";
+
+type Standing = {
+  place: number;
+  name: string;
+  color: string;
+  home: string;
+  isUser: boolean;
+};
 
 function AppInner() {
   const { initializing, user } = useAuth();
@@ -27,12 +38,15 @@ function AppInner() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showProfileSetup, setShowProfileSetup] = useState(false);
   const [showResult, setShowResult] = useState(false);
-  const [matchResult, setMatchResult] = useState<any[]>([]);
+  const [matchResult, setMatchResult] = useState<Standing[]>([]);
   const [showCreateRoom, setShowCreateRoom] = useState(false);
   const [showJoinRoom, setShowJoinRoom] = useState(false);
   const [showLobby, setShowLobby] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
+  const [showTeamUp, setShowTeamUp] = useState(false);
+  const [showComputer, setShowComputer] = useState(false);
+  const [showPassNPlay, setShowPassNPlay] = useState(false);
 
   if (initializing) {
     return <SplashScreen />;
@@ -43,9 +57,11 @@ function AppInner() {
   }
 
   if (!user) return <LoginScreen />;
+
   if (showProfileSetup) {
     return <ProfileSetupScreen onComplete={() => setShowProfileSetup(false)} />;
   }
+
   if (showCreateRoom) {
     return (
       <CreateRoomScreen
@@ -58,6 +74,7 @@ function AppInner() {
       />
     );
   }
+
   if (showJoinRoom) {
     return (
       <JoinRoomScreen
@@ -70,6 +87,7 @@ function AppInner() {
       />
     );
   }
+
   if (showLobby) {
     return (
       <LobbyScreen
@@ -78,26 +96,51 @@ function AppInner() {
       />
     );
   }
+
   if (showResult) {
-    return <ResultScreen standings={matchResult} onRematch={() => setShowResult(false)} onHome={() => setShowResult(false)} />;
+    return (
+      <ResultScreen
+        standings={matchResult}
+        onRematch={() => setShowResult(false)}
+        onHome={() => setShowResult(false)}
+      />
+    );
   }
+
   if (showSettings) {
     return <SettingsScreen onBack={() => setShowSettings(false)} />;
   }
+
   if (showFriends) {
     return <FriendsScreen onBack={() => setShowFriends(false)} />;
   }
-  if (showGame) return (
-    <GameScreen
-      onLeave={() => setShowGame(false)}
-      onMatchEnd={(standings) => {
-        setMatchResult(standings);
-        setShowResult(true);
-      }}
-    />
-  );
+
+  if (showTeamUp) {
+    return <TeamUpScreen onBack={() => setShowTeamUp(false)} />;
+  }
+
+  if (showComputer) {
+    return <ComputerScreen onBack={() => setShowComputer(false)} />;
+  }
+
+  if (showPassNPlay) {
+    return <PassNPlayScreen onBack={() => setShowPassNPlay(false)} />;
+  }
+
+  if (showGame)
+    return (
+      <GameScreen
+        onLeave={() => setShowGame(false)}
+        onMatchEnd={(standings) => {
+          setMatchResult(standings as Standing[]);
+          setShowResult(true);
+        }}
+      />
+    );
+
   if (showProfile)
     return <ProfileScreen onBack={() => setShowProfile(false)} />;
+
   return (
     <HomeScreen
       onPlay={() => setShowCreateRoom(true)}
