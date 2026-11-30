@@ -117,7 +117,7 @@ export function AuthProvider({
       wsConnected = true;
     } catch (err) {
       wsConnected = false;
-      console.warn("WS connect/auth failed:", (err as Error).message);
+      console.warn("WS connect/auth failed:", (err as Error)?.message ?? String(err), (err as Error)?.stack ?? "");
     }
   };
 
