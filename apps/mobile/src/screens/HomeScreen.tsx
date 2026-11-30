@@ -17,11 +17,13 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { GameSession } from "../ws/GameSession";
 import { GameScreen } from "./GameScreen";
+import { useNavigation } from "@react-navigation/native";
 import { colors } from "../theme";
 import { GameButton } from "../components/ui/GameButton";
 import { Card } from "../components/ui/Card";
 import { Avatar } from "../components/ui/Avatar";
 import { DevPanel } from "../components/DevPanel";
+import { ScreenBackground } from "../components/ScreenBackground";
 
 type RulesetOption = {
   readonly value: string;
@@ -65,6 +67,7 @@ const RULESETS: readonly RulesetOption[] = [
 
 export function HomeScreen(): React.JSX.Element {
   const { user, isGuest, signOut } = useAuth();
+  const navigation = useNavigation<any>();
   const [roomId, setRoomId] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [roomPlayers, setRoomPlayers] = useState<
@@ -126,123 +129,128 @@ export function HomeScreen(): React.JSX.Element {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Ludosoo</Text>
-      <Text style={styles.subtitle}>
-        {user
-          ? isGuest
-            ? "Guest"
-            : (user.email ?? "Player")
-          : "Not signed in"}
-      </Text>
-      {status ? <Text style={styles.error}>{status}</Text> : null}
+    <ScreenBackground>
+      <View style={styles.container}>
+        <Text style={styles.title}>Ludosoo</Text>
+        <Text style={styles.subtitle}>
+          {user
+            ? isGuest
+              ? "Guest"
+              : (user.email ?? "Player")
+            : "Not signed in"}
+        </Text>
+        {status ? <Text style={styles.error}>{status}</Text> : null}
 
-      <DevPanel
-        uid={GameSession.getUid()}
-        fcmToken={null}
-        wsConnected={GameSession.isConnected()}
-      />
+        <DevPanel
+          uid={GameSession.getUid()}
+          fcmToken={null}
+          wsConnected={GameSession.isConnected()}
+        />
 
-      {!inRoom ? (
-        <>
-          <Text style={styles.sectionLabel}>Choose Mode:</Text>
-          <View style={styles.rulesetGrid}>
-            {RULESETS.map((r) => (
-              <TouchableOpacity
-                key={r.value}
-                style={[
-                  styles.rulesetCard,
-                  selectedRuleset === r.value && styles.rulesetCardActive,
-                ]}
-                onPress={() => {
-                  setSelectedRuleset(r.value);
-                  setPlayerCount(r.playerCounts[0]);
-                }}
-              >
-                <Text style={styles.rulesetCardTitle}>{r.label}</Text>
-                <Text style={styles.rulesetCardDesc}>{r.description}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          {rulesetOpt && (
-            <>
-              <Text style={styles.sectionLabel}>Players:</Text>
-              <View style={styles.rulesetRow}>
-                {rulesetOpt.playerCounts.map((c) => (
-                  <TouchableOpacity
-                    key={String(c)}
-                    style={[
-                      styles.rulesetBtn,
-                      playerCount === c && styles.rulesetBtnActive,
-                    ]}
-                    onPress={() => setPlayerCount(c)}
-                  >
-                    <Text style={styles.rulesetBtnText}>{String(c)}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </>
-          )}
-          <View style={styles.row}>
-            <TextInput
-              style={styles.input}
-              placeholder="room id (join)"
-              value={roomId}
-              onChangeText={setRoomId}
+        {!inRoom ? (
+          <>
+            <Text style={styles.sectionLabel}>Choose Mode:</Text>
+            <View style={styles.rulesetGrid}>
+              {RULESETS.map((r) => (
+                <TouchableOpacity
+                  key={r.value}
+                  style={[
+                    styles.rulesetCard,
+                    selectedRuleset === r.value && styles.rulesetCardActive,
+                  ]}
+                  onPress={() => {
+                    setSelectedRuleset(r.value);
+                    setPlayerCount(r.playerCounts[0]);
+                  }}
+                >
+                  <Text style={styles.rulesetCardTitle}>{r.label}</Text>
+                  <Text style={styles.rulesetCardDesc}>{r.description}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {rulesetOpt && (
+              <>
+                <Text style={styles.sectionLabel}>Players:</Text>
+                <View style={styles.rulesetRow}>
+                  {rulesetOpt.playerCounts.map((c) => (
+                    <TouchableOpacity
+                      key={String(c)}
+                      style={[
+                        styles.rulesetBtn,
+                        playerCount === c && styles.rulesetBtnActive,
+                      ]}
+                      onPress={() => setPlayerCount(c)}
+                    >
+                      <Text style={styles.rulesetBtnText}>{String(c)}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            )}
+            <View style={styles.row}>
+              <TextInput
+                style={styles.input}
+                placeholder="room id (join)"
+                value={roomId}
+                onChangeText={setRoomId}
+              />
+              <Button
+                title="Join"
+                onPress={() =>
+                  void wrap(async () => GameSession.joinRoom(roomId))
+                }
+              />
+            </View>
+            <Button title="Create Room" onPress={handleCreateRoom} />
+          </>
+        ) : started ? (
+          <GameScreen
+            onLeave={() => {
+              setStarted(false);
+              setInRoom(false);
+            }}
+          />
+        ) : (
+          <>
+            <Text style={styles.sectionLabel}>Room lobby</Text>
+            <Text
+              style={styles.muted}
+            >{`Room ID: ${GameSession.getRoomId() ?? "—"}`}</Text>
+            <Text style={styles.muted}>
+              {`Ruleset: ${GameSession.getRoomState()?.rulesetId ?? "—"} • Players: ${roomPlayers.length}`}
+            </Text>
+            <View style={styles.lobby}>
+              {roomPlayers.map((p) => (
+                <View key={p.seat} style={styles.playerCard}>
+                  <Avatar index={p.seat} size={40} />
+                  <Text style={styles.playerName}>
+                    {p.uid === "not occupied"
+                      ? "Waiting..."
+                      : `Player ${p.seat + 1}`}
+                  </Text>
+                  {p.forfeited && <Text style={styles.forfeited}>(left)</Text>}
+                </View>
+              ))}
+            </View>
+            <Button
+              title="Start Game"
+              onPress={() => navigation.navigate("Game")}
             />
             <Button
-              title="Join"
+              title="Leave Room"
               onPress={() =>
-                void wrap(async () => GameSession.joinRoom(roomId))
+                void wrap(async () => {
+                  await GameSession.leaveRoom();
+                  setInRoom(false);
+                  setStarted(false);
+                })
               }
             />
-          </View>
-          <Button title="Create Room" onPress={handleCreateRoom} />
-        </>
-      ) : started ? (
-        <GameScreen
-          onLeave={() => {
-            setStarted(false);
-            setInRoom(false);
-          }}
-        />
-      ) : (
-        <>
-          <Text style={styles.sectionLabel}>Room lobby</Text>
-          <Text
-            style={styles.muted}
-          >{`Room ID: ${GameSession.getRoomId() ?? "—"}`}</Text>
-          <Text style={styles.muted}>
-            {`Ruleset: ${GameSession.getRoomState()?.rulesetId ?? "—"} • Players: ${roomPlayers.length}`}
-          </Text>
-          <View style={styles.lobby}>
-            {roomPlayers.map((p) => (
-              <View key={p.seat} style={styles.playerCard}>
-                <Avatar index={p.seat} size={40} />
-                <Text style={styles.playerName}>
-                  {p.uid === "not occupied"
-                    ? "Waiting..."
-                    : `Player ${p.seat + 1}`}
-                </Text>
-                {p.forfeited && <Text style={styles.forfeited}>(left)</Text>}
-              </View>
-            ))}
-          </View>
-          <Button title="Start Game" onPress={() => setStarted(true)} />
-          <Button
-            title="Leave Room"
-            onPress={() =>
-              void wrap(async () => {
-                await GameSession.leaveRoom();
-                setInRoom(false);
-                setStarted(false);
-              })
-            }
-          />
-        </>
-      )}
-      <Button title="Sign out" onPress={() => void wrap(() => signOut())} />
-    </View>
+          </>
+        )}
+        <Button title="Sign out" onPress={() => void wrap(() => signOut())} />
+      </View>
+    </ScreenBackground>
   );
 }
 

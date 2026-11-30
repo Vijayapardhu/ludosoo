@@ -1,20 +1,23 @@
-/**
- * Sprint 4.1 — App root with conditional navigation.
- * Unsigned in → AuthScreen. Signed in → HomeScreen.
- */
+import "@react-native-firebase/app";
 import React from "react";
-import "@react-native-firebase/app"; // load native Firebase app + auto-init from google-services.json (Android) / GoogleService-Info.plist (iOS)
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
-import { AuthScreen } from "./src/auth/AuthScreen";
-import { HomeScreen } from "./src/screens/HomeScreen";
+import { RootNavigator } from "./src/navigation/RootNavigator";
+import { ScreenBackground } from "./src/components/ScreenBackground";
+import { Loader } from "./src/components/ui/Loader";
 
-function AppInner(): React.JSX.Element {
+function AppInner() {
   const { initializing, user } = useAuth();
-  if (initializing || !user) return <AuthScreen />;
-  return <HomeScreen />;
+  if (initializing) {
+    return (
+      <ScreenBackground>
+        <Loader label="Loading Ludosoo..." />
+      </ScreenBackground>
+    );
+  }
+  return <RootNavigator />;
 }
 
-export default function App(): React.JSX.Element {
+export default function App() {
   return (
     <AuthProvider>
       <AppInner />

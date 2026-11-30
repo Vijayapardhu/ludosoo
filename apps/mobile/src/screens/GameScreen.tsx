@@ -12,6 +12,7 @@ import { GameSession } from "../ws/GameSession";
 import { getRuleset, type Ruleset } from "@ludo/game-engine";
 import { LudoBoard } from "../components/LudoBoard";
 import { DevPanel } from "../components/DevPanel";
+import { ScreenBackground } from "../components/ScreenBackground";
 
 type Token = { id: number; progress: number };
 
@@ -166,109 +167,114 @@ export function GameScreen({
   const stars = ruleset.startSquares.map((s) => (s + starOffset) % trackLength);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Ludosoo</Text>
-        <DevPanel
-          uid={GameSession.getUid()}
-          fcmToken={null}
-          wsConnected={GameSession.isConnected()}
-        />
-        <View style={styles.headerButtons}>
-          <Button title="Back" onPress={() => onLeave?.()} />
-          <Button
-            title="Leave Room"
-            onPress={() =>
-              void wrap(async () => {
-                await GameSession.leaveRoom();
-                onLeave?.();
-              })
-            }
+    <ScreenBackground>
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Ludosoo</Text>
+          <DevPanel
+            uid={GameSession.getUid()}
+            fcmToken={null}
+            wsConnected={GameSession.isConnected()}
           />
-          <Button
-            title="Close Game"
-            onPress={() =>
-              void wrap(async () => {
-                await GameSession.leaveRoom();
-                onLeave?.();
-              })
-            }
+          <View style={styles.headerButtons}>
+            <Button title="Back" onPress={() => onLeave?.()} />
+            <Button
+              title="Leave Room"
+              onPress={() =>
+                void wrap(async () => {
+                  await GameSession.leaveRoom();
+                  onLeave?.();
+                })
+              }
+            />
+            <Button
+              title="Close Game"
+              onPress={() =>
+                void wrap(async () => {
+                  await GameSession.leaveRoom();
+                  onLeave?.();
+                })
+              }
+            />
+            <Button
+              title="Sign out"
+              onPress={() => void wrap(() => signOut())}
+            />
+          </View>
+        </View>
+
+        <View style={styles.statusBar}>
+          {status ? <Text style={styles.error}>{status}</Text> : null}
+          <Text style={styles.muted}>
+            {`Turn: Seat ${matchState.turn.seat} (${isOccupied(currentPlayer?.id) ? "Player" : "not occupied"}) - ${
+              matchState.turn.phase === "ROLL" ? "Roll dice" : "Move token"
+            }`}
+          </Text>
+          {matchState.turn.roll !== null && (
+            <Text style={styles.diceLabel}>Dice: {matchState.turn.roll}</Text>
+          )}
+        </View>
+
+        <View style={styles.players}>
+          {matchState.players.map((p) => (
+            <View key={p.seat} style={styles.playerCard}>
+              <Text style={styles.playerName}>
+                {isOccupied(p.id) ? `Player ${p.seat + 1}` : "Waiting..."}
+              </Text>
+              {p.forfeited && <Text style={styles.forfeited}> (left)</Text>}
+              <View style={styles.tokensRow}>
+                {p.tokens.map((t) => (
+                  <TouchableOpacity
+                    key={t.id}
+                    style={[
+                      styles.token,
+                      t.progress < 0 ? styles.tokenBase : styles.tokenOnTrack,
+                      selectedToken === t.id && styles.tokenSelected,
+                      myTurn &&
+                      matchState.turn.phase === "MOVE" &&
+                      legalMoves.includes(t.id)
+                        ? styles.tokenLegal
+                        : {},
+                    ]}
+                    onPress={() => handleSelect(t.id)}
+                  >
+                    <Text style={styles.tokenText}>{t.id}</Text>
+                    {t.progress >= ruleset.totalDistance && (
+                      <Text style={styles.finished}>✓</Text>
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.controls}>
+          {myTurn && matchState.turn.phase === "ROLL" && (
+            <Button title="Roll Dice" onPress={handleRoll} />
+          )}
+          {myTurn &&
+            matchState.turn.phase === "MOVE" &&
+            matchState.turn.roll !== null && (
+              <View style={styles.moveControls}>
+                <Text style={styles.muted}>Select a token to move:</Text>
+                <Button title="Move" onPress={handleMove} />
+              </View>
+            )}
+          {!myTurn && <Text style={styles.muted}>Waiting for opponent…</Text>}
+        </View>
+
+        <View style={styles.board}>
+          <LudoBoard
+            rulesetId={ruleset.rulesetId}
+            trackLength={trackLength}
+            totalDistance={ruleset.totalDistance}
+            players={matchState.players}
+            myUid={uid}
           />
-          <Button title="Sign out" onPress={() => void wrap(() => signOut())} />
         </View>
       </View>
-
-      <View style={styles.statusBar}>
-        {status ? <Text style={styles.error}>{status}</Text> : null}
-        <Text style={styles.muted}>
-          {`Turn: Seat ${matchState.turn.seat} (${isOccupied(currentPlayer?.id) ? "Player" : "not occupied"}) - ${
-            matchState.turn.phase === "ROLL" ? "Roll dice" : "Move token"
-          }`}
-        </Text>
-        {matchState.turn.roll !== null && (
-          <Text style={styles.diceLabel}>Dice: {matchState.turn.roll}</Text>
-        )}
-      </View>
-
-      <View style={styles.players}>
-        {matchState.players.map((p) => (
-          <View key={p.seat} style={styles.playerCard}>
-            <Text style={styles.playerName}>
-              {isOccupied(p.id) ? `Player ${p.seat + 1}` : "Waiting..."}
-            </Text>
-            {p.forfeited && <Text style={styles.forfeited}> (left)</Text>}
-            <View style={styles.tokensRow}>
-              {p.tokens.map((t) => (
-                <TouchableOpacity
-                  key={t.id}
-                  style={[
-                    styles.token,
-                    t.progress < 0 ? styles.tokenBase : styles.tokenOnTrack,
-                    selectedToken === t.id && styles.tokenSelected,
-                    myTurn &&
-                    matchState.turn.phase === "MOVE" &&
-                    legalMoves.includes(t.id)
-                      ? styles.tokenLegal
-                      : {},
-                  ]}
-                  onPress={() => handleSelect(t.id)}
-                >
-                  <Text style={styles.tokenText}>{t.id}</Text>
-                  {t.progress >= ruleset.totalDistance && (
-                    <Text style={styles.finished}>✓</Text>
-                  )}
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        ))}
-      </View>
-
-      <View style={styles.controls}>
-        {myTurn && matchState.turn.phase === "ROLL" && (
-          <Button title="Roll Dice" onPress={handleRoll} />
-        )}
-        {myTurn &&
-          matchState.turn.phase === "MOVE" &&
-          matchState.turn.roll !== null && (
-            <View style={styles.moveControls}>
-              <Text style={styles.muted}>Select a token to move:</Text>
-              <Button title="Move" onPress={handleMove} />
-            </View>
-          )}
-        {!myTurn && <Text style={styles.muted}>Waiting for opponent…</Text>}
-      </View>
-
-      <View style={styles.board}>
-        <LudoBoard
-          rulesetId={ruleset.rulesetId}
-          trackLength={trackLength}
-          totalDistance={ruleset.totalDistance}
-          players={matchState.players}
-          myUid={uid}
-        />
-      </View>
-    </View>
+    </ScreenBackground>
   );
 }
 
