@@ -154,7 +154,7 @@ export function EmailAuthScreen({ onBack }: Props): React.ReactNode {
             LUDOSOO
           </Text>
 
-          <View style={{ marginTop: S(193), paddingHorizontal: S(24) }}>
+          <View style={{ marginTop: S(80), paddingHorizontal: S(24) }}>
             {/* Back to main login */}
             <TouchableOpacity activeOpacity={0.9} onPress={onBack}>
               <LinearGradient

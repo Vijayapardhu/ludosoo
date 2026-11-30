@@ -142,69 +142,75 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
             {/* Continue with Google */}
             <TouchableOpacity
               activeOpacity={0.9}
+              disabled={!onEmailAuth}
               onPress={() => void wrap(() => signInGoogle())}
-              style={{
-                height: S(56),
-                borderRadius: S(14),
-                backgroundColor: "#fff",
-                borderWidth: S(3),
-                borderColor: "#fff",
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: S(8),
-                paddingHorizontal: S(20),
-                shadowColor: "#8C97B5",
-                shadowOffset: { width: 0, height: S(4) },
-                shadowOpacity: 1,
-                shadowRadius: 0,
-                elevation: 5,
-              }}
-            >
-              <View
-                style={{
-                  width: S(28),
-                  height: S(28),
-                  borderRadius: S(14),
-                  backgroundColor: palette.blue,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: "Nunito_800ExtraBold",
-                    fontSize: S(18),
-                    color: "#fff",
-                  }}
-                >
-                  G
-                </Text>
-              </View>
-              <Text
-                style={{
-                  fontFamily: "LilitaOne_400Regular",
-                  fontSize: S(24),
-                  letterSpacing: S(0.5),
-                  color: "#10307F",
-                }}
-              >
-                Continue with Google
-              </Text>
-            </TouchableOpacity>
-
-            {/* Continue as Guest */}
-            <TouchableOpacity
-              activeOpacity={0.9}
-              onPress={() => void wrap(() => signInGuest())}
-              style={{ marginTop: S(16) }}
             >
               <LinearGradient
                 colors={[palette.blue, palette.blueDark]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 0, y: 1 }}
                 style={{
-                  height: S(56),
+                  height: S(48),
+                  borderRadius: S(14),
+                  borderWidth: S(2),
+                  borderColor: "#7FA4F5",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: S(8),
+                  paddingHorizontal: S(20),
+                  shadowColor: "#0B2670",
+                  shadowOffset: { width: 0, height: S(4) },
+                  shadowOpacity: 1,
+                  shadowRadius: 0,
+                  elevation: 4,
+                  opacity: onEmailAuth ? 1 : 0.5,
+                }}
+              >
+                <View
+                  style={{
+                    width: S(28),
+                    height: S(28),
+                    borderRadius: S(14),
+                    backgroundColor: palette.blue,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: "Nunito_800ExtraBold",
+                      fontSize: S(18),
+                      color: "#fff",
+                    }}
+                  >
+                    G
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(19),
+                    letterSpacing: S(0.5),
+                    color: "#fff",
+                  }}
+                >
+                  Continue with Google
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
+            {/* Continue as Guest */}
+            <TouchableOpacity
+              activeOpacity={0.9}
+              style={{ marginTop: S(16) }}
+              onPress={() => void wrap(() => signInGuest())}
+            >
+              <LinearGradient
+                colors={[palette.blue, palette.blueDark]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{
+                  height: S(48),
                   borderRadius: S(14),
                   borderWidth: S(2),
                   borderColor: "#7FA4F5",
@@ -215,13 +221,13 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
                   shadowOffset: { width: 0, height: S(4) },
                   shadowOpacity: 1,
                   shadowRadius: 0,
-                  elevation: 5,
+                  elevation: 4,
                 }}
               >
                 <Text
                   style={{
                     fontFamily: "LilitaOne_400Regular",
-                    fontSize: S(24),
+                    fontSize: S(19),
                     letterSpacing: S(0.5),
                     color: "#fff",
                   }}
