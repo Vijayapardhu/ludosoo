@@ -3,6 +3,7 @@
  * Unsigned in → AuthScreen. Signed in → HomeScreen.
  */
 import React from "react";
+import "@react-native-firebase/app"; // load native Firebase app + auto-init from google-services.json (Android) / GoogleService-Info.plist (iOS)
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
 import { AuthScreen } from "./src/auth/AuthScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";

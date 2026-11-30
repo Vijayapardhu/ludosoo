@@ -11,8 +11,6 @@ import React, {
   useState,
 } from "react";
 import { AppState } from "react-native";
-import { initializeApp, getApps } from "firebase/app";
-import { getDatabase, ref, set } from "firebase/database";
 import {
   getAuth,
   signInWithEmailAndPassword,
@@ -82,19 +80,19 @@ export function AuthProvider({
   const auth = getAuth();
   const messaging = getMessaging();
 
-  // RTDB for presence (default Firebase app from google-services.json / GoogleService-Info.plist).
-  const db = getApps().length ? getDatabase(getApps()[0]) : getDatabase();
+  // RTDB presence not configured in this build; presence is a no-op.
+  // (Can be enabled with @react-native-firebase/database + native rebuild.)
 
-  // Presence write helper (RTDB presence/{uid}).
+  // Presence write helper (RTDB presence/{uid}) — best-effort, isolated.
   const writePresence = async (
     uid: string,
     connectionState: "online" | "offline",
   ): Promise<void> => {
-    const refPath = ref(db, `presence/${uid}`);
-    await set(refPath, {
-      presence: { connectionState, lastSeenAt: Date.now() },
-    });
     setState((s) => ({ ...s, presenceState: connectionState }));
+    // RTDB presence not configured in this build; no-op.
+    // (Can be enabled with @react-native-firebase/database + native rebuild.)
+    void uid;
+    void connectionState;
   };
 
   // WS game server URL (dev default; overridable via env).
