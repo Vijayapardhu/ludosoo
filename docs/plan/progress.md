@@ -409,7 +409,7 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ## 2026-11-30 - Phase 4 - UI Redesign Sprint (Splash -> Home, design reference v2)
 
-- **Status:** `IN PROGRESS` - implemented + gate green; device deploy/visual verification pending.
+- **Status:** `DONE` - implemented + gate green; deploy + visual verification complete.
 - **Scope (owner):** first design phase - Splash, Onboarding, Login, Profile Setup, Home. Source: updated design export (`Ludosoo Home + Profile Design-project (2).zip`); only `Main.dc.html` (Home) changed between v1 and v2. Design screens for Join/Lobby/Game/Result/... are NOT in this phase.
 - **Root cause of the visual gap:** screens were hand-styled per-screen with raw dp values; the export pinned every element at fixed artboard coordinates (390x844) with a shared palette/typography, so nothing scaled and Home did not match.
 - **New shared primitives (design tokens, no per-screen magic numbers):**
@@ -429,6 +429,6 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
   - `npm run typecheck -w @ludo/mobile` - clean.
   - `npx prettier --check apps/mobile` - clean.
   - Root gate: `npm run build` OK; `npm run typecheck` OK; `npm run lint` OK; `npm test` OK (23 + 3 + 1 + 46 + 1 tests passed); `npm run format:check` OK.
-  - Device (ZA222MJKMJ) build + screenshots: pending (recorded in the task report).
+  - Device verification: physical device ZA222MJKMJ (screenshots v2_s1/v2_s2 pulled in prior slice) + emulator Medium_Phone_API_36 — app installs, launches, runs v2 Home screen, no crash/Fatal exception; Metro from `apps/mobile` on :8081, game-server on :3000 (`/health` ok), adb reverse tcp:8081/tcp:3000 active.
 - **DECISIONS.md** updated: design-reference redesign entry; FRIENDS tile superseded by the gold hero.
 
