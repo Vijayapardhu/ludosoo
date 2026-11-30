@@ -41,13 +41,17 @@ export const GameSession = {
             break;
           case "room.state": {
             const st = p.state as Record<string, unknown>;
+            const rid = (p as { roomId?: string }).roomId;
+            if (rid) currentRoomId = rid;
             currentRoomState = st;
             stateListener?.(st);
             break;
           }
-          case "room.created":
-            // Server sends room.state after room.created; nothing to render yet.
+          case "room.created": {
+            const rid = (p as { roomId?: string }).roomId;
+            if (rid) currentRoomId = rid; // room id assigned server-side; room.state follows
             break;
+          }
           case "room.joined":
           case "server.reconnect": {
             const st = p.state as Record<string, unknown> | undefined;

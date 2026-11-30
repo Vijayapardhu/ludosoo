@@ -40,6 +40,7 @@ export function HomeScreen(): React.JSX.Element {
     Array<{ seat: number; uid: string; forfeited: boolean }>
   >([]);
   const [inRoom, setInRoom] = useState(false);
+  const [started, setStarted] = useState(false);
   const [selectedRuleset, setSelectedRuleset] = useState<string>("classic-v1");
   const [playerCount, setPlayerCount] = useState<number>(2);
 
@@ -154,8 +155,36 @@ export function HomeScreen(): React.JSX.Element {
           </View>
           <Button title="Create Room" onPress={handleCreateRoom} />
         </>
-      ) : (
+      ) : started ? (
         <GameScreen />
+      ) : (
+        <>
+          <Text style={styles.sectionLabel}>Room lobby</Text>
+          <Text
+            style={styles.muted}
+          >{`Room ID: ${GameSession.getRoomId() ?? "—"}`}</Text>
+          <Text style={styles.muted}>
+            {`Ruleset: ${GameSession.getRoomState()?.rulesetId ?? "—"} • Players: ${roomPlayers.length}`}
+          </Text>
+          <View style={styles.lobby}>
+            {roomPlayers.map((p) => (
+              <Text key={p.seat} style={styles.playerRow}>
+                {`Seat ${p.seat}: ${p.uid}${p.forfeited ? " (left)" : ""}`}
+              </Text>
+            ))}
+          </View>
+          <Button title="Start Game" onPress={() => setStarted(true)} />
+          <Button
+            title="Leave Room"
+            onPress={() =>
+              void wrap(async () => {
+                await GameSession.leaveRoom();
+                setInRoom(false);
+                setStarted(false);
+              })
+            }
+          />
+        </>
       )}
       <Button title="Sign out" onPress={() => void wrap(() => signOut())} />
     </View>
