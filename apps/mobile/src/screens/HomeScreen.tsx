@@ -28,6 +28,8 @@ const RULESETS: readonly RulesetOption[] = [
   { value: "classic-v1", label: "Classic (2-4p)", playerCounts: [2, 3, 4] },
   { value: "extended-6p-v1", label: "Extended 6p", playerCounts: [6] },
   { value: "extended-8p-v1", label: "Extended 8p", playerCounts: [8] },
+  { value: "extended-5p-on-6p", label: "5p on 6p board", playerCounts: [5] },
+  { value: "extended-7p-on-8p", label: "7p on 8p board", playerCounts: [7] },
 ];
 
 export function HomeScreen(): React.JSX.Element {

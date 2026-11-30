@@ -106,10 +106,23 @@ export const EXTENDED_8P_V1: Ruleset = extended(
   "extended-8p-v1",
 ); // L=104 total=109 16 safe
 
+// Option C: 5-player on 6p board (6-sector L=78, 1 unused sector).
+export const EXTENDED_5P_ON_6P: Ruleset = {
+  ...extended(6, "extended-5p-on-6p", "extended-5p-on-6p"),
+  playerCounts: [5],
+};
+// Option C: 7-player on 8p board (8-sector L=104, 1 unused sector).
+export const EXTENDED_7P_ON_8P: Ruleset = {
+  ...extended(8, "extended-7p-on-8p", "extended-7p-on-8p"),
+  playerCounts: [7],
+};
+
 export const RULESETS: Readonly<Record<RulesetId, Ruleset>> = {
   "classic-v1": CLASSIC_V1,
   "extended-6p-v1": EXTENDED_6P_V1,
   "extended-8p-v1": EXTENDED_8P_V1,
+  "extended-5p-on-6p": EXTENDED_5P_ON_6P,
+  "extended-7p-on-8p": EXTENDED_7P_ON_8P,
 };
 
 export function getRuleset(id: RulesetId): Ruleset | undefined {

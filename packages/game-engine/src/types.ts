@@ -7,7 +7,12 @@ export const BASE_PROGRESS = -1 as const;
 export type MatchStatus = "IN_PROGRESS" | "COMPLETED";
 export type TurnPhase = "ROLL" | "MOVE";
 
-export type RulesetId = "classic-v1" | "extended-6p-v1" | "extended-8p-v1";
+export type RulesetId =
+  | "classic-v1"
+  | "extended-6p-v1"
+  | "extended-8p-v1"
+  | "extended-5p-on-6p"
+  | "extended-7p-on-8p";
 
 export interface Token {
   readonly id: number;
