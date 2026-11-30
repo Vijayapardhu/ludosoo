@@ -30,10 +30,10 @@ type Props = {
 type Mode = "quick" | "teamup";
 
 const SEAT_COLORS = [
-  "#E53946",
-  "#2BA3F5",
-  "#22A858",
-  "#FFD21F",
+  "#ED171F",
+  "#079D49",
+  "#FFD817",
+  "#239FE5",
   "#9B5DE5",
   "#FF9A3C",
 ];
