@@ -52,6 +52,11 @@ function AppInner() {
   const [showTeamUp, setShowTeamUp] = useState(false);
   const [showComputer, setShowComputer] = useState(false);
   const [showPassNPlay, setShowPassNPlay] = useState(false);
+  const [passStart, setPassStart] = useState<{
+    mode: "quick" | "teamup";
+    players: number;
+    step: "lobby" | "setup";
+  }>({ mode: "quick", players: 4, step: "setup" });
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   const isHomeScreen =
@@ -215,7 +220,14 @@ function AppInner() {
   }
 
   if (showPassNPlay) {
-    return <PassNPlayScreen onBack={() => setShowPassNPlay(false)} />;
+    return (
+      <PassNPlayScreen
+        onBack={() => setShowPassNPlay(false)}
+        initialMode={passStart.mode}
+        initialPlayers={passStart.players}
+        initialStep={passStart.step}
+      />
+    );
   }
 
   if (showGame)
@@ -255,6 +267,10 @@ function AppInner() {
       onProfile={() => setShowProfile(true)}
       onSettings={() => setShowSettings(true)}
       onFriends={() => setShowFriends(true)}
+      onPassNPlay={(mode, players, step = "lobby") => {
+        setPassStart({ mode, players, step });
+        setShowPassNPlay(true);
+      }}
       displayName={displayName ?? user.displayName ?? undefined}
       avatarIndex={avatarIndex}
     />

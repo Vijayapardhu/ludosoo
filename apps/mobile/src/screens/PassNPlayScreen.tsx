@@ -14,24 +14,48 @@ import {
   TextInput,
   StyleSheet,
   Dimensions,
+  ScrollView,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle } from "react-native-svg";
-import { colors, spacing, radii } from "../theme";
+import { colors } from "../theme";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
-type Props = { onBack: () => void };
+type Props = {
+  onBack: () => void;
+  initialMode?: Mode;
+  initialPlayers?: number;
+  initialStep?: "setup" | "lobby";
+};
+type Mode = "quick" | "teamup";
 
-export function PassNPlayScreen({ onBack }: Props): React.ReactNode {
-  const [mode, setMode] = useState("Classic");
-  const [players, setPlayers] = useState(4);
-  const [names, setNames] = useState([
+const SEAT_COLORS = [
+  "#E53946",
+  "#2BA3F5",
+  "#22A858",
+  "#FFD21F",
+  "#9B5DE5",
+  "#FF9A3C",
+];
+
+export function PassNPlayScreen({
+  onBack,
+  initialMode = "quick",
+  initialPlayers = 4,
+  initialStep = "setup",
+}: Props): React.ReactNode {
+  const [step, setStep] = useState<"setup" | "lobby">(initialStep);
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [players, setPlayers] = useState(initialPlayers);
+  const [names, setNames] = useState<string[]>([
     "Player 1",
     "Player 2",
     "Player 3",
     "Player 4",
+    "Player 5",
+    "Player 6",
   ]);
+  const [seatColors, setSeatColors] = useState<string[]>([...SEAT_COLORS]);
   const [started, setStarted] = useState(false);
   const [saved, setSaved] = useState<SavedGame[]>([]);
   const [resumeState, setResumeState] = useState<MatchState | null>(null);
@@ -45,7 +69,23 @@ export function PassNPlayScreen({ onBack }: Props): React.ReactNode {
     refreshSaved();
   }, [refreshSaved]);
 
-  const PLAYER_COLORS = ["#E53946", "#22A858", "#FFD21F", "#2BA3F5"];
+  const chooseMode = (m: Mode) => {
+    setMode(m);
+    if (m === "teamup" && players !== 4 && players !== 6) setPlayers(4);
+  };
+
+  const pickColor = (seat: number, color: string) => {
+    setSeatColors((prev) => {
+      const next = [...prev];
+      // swap if another seat already has this colour
+      const other = next.findIndex(
+        (c, i) => i !== seat && i < players && c === color,
+      );
+      if (other >= 0) next[other] = next[seat];
+      next[seat] = color;
+      return next;
+    });
+  };
 
   if (started) {
     const gamePlayers = names
@@ -54,10 +94,12 @@ export function PassNPlayScreen({ onBack }: Props): React.ReactNode {
     return (
       <PassNPlayGame
         players={resumeState ? resumeNames : gamePlayers}
+        seatColors={seatColors.slice(0, players)}
         initialState={resumeState ?? undefined}
         onExit={() => {
           setStarted(false);
           setResumeState(null);
+          setStep("setup");
           refreshSaved();
         }}
       />
@@ -72,118 +114,159 @@ export function PassNPlayScreen({ onBack }: Props): React.ReactNode {
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <LinearGradient colors={["#1D52C9", "#0F2F82"]} style={styles.sheet} />
-      <View style={styles.sheetContent}>
+      <View style={styles.sheet}>
         <View style={styles.handle} />
         <Text style={styles.title}>PASS N PLAY</Text>
-        <Text style={styles.label}>Mode</Text>
-        <View style={styles.row}>
-          <Chip
-            selected={mode === "Classic"}
-            label="Classic"
-            onPress={() => setMode("Classic")}
-          />
-          <Chip
-            selected={mode === "Team Up"}
-            label="Team Up"
-            onPress={() => setMode("Team Up")}
-          />
-          <Chip
-            selected={mode === "Quick"}
-            label="Quick"
-            onPress={() => setMode("Quick")}
-          />
-        </View>
-        <Text style={styles.label}>Players</Text>
-        <View style={styles.row}>
-          {[2, 3, 4, 5, 6].map((n) => (
-            <Chip
-              key={n}
-              selected={players === n}
-              label={String(n)}
-              onPress={() => setPlayers(n)}
-            />
-          ))}
-        </View>
-        <Text style={styles.note}>
-          Team Up needs 4 or 6 players. Quick: first token home wins.
-        </Text>
-        <Text style={styles.label}>Player names</Text>
-        {Array.from({ length: players }).map((_, i) => (
-          <View key={i} style={styles.nameRow}>
-            <View
-              style={[styles.avatarDot, { backgroundColor: PLAYER_COLORS[i] }]}
-            >
-              <SvgCircle />
-            </View>
-            <TextInput
-              placeholder={`Player ${i + 1}`}
-              value={names[i] ?? ""}
-              onChangeText={(t) => {
-                const next = [...names];
-                while (next.length < players)
-                  next.push(`Player ${next.length + 1}`);
-                next[i] = t;
-                setNames(next);
-              }}
-              style={styles.nameInput}
-              placeholderTextColor={colors.text.muted}
-            />
-          </View>
-        ))}
-        <TouchableOpacity
-          style={styles.btnStart}
-          onPress={() => {
-            setResumeState(null);
-            setStarted(true);
-          }}
-        >
-          <Text style={styles.btnStartText}>START</Text>
-        </TouchableOpacity>
 
-        {saved.length > 0 && (
-          <View style={{ marginTop: 14, width: "100%" }}>
-            <Text style={styles.label}>Saved games (offline)</Text>
-            {saved.map((g) => (
-              <View key={g.id} style={styles.savedRow}>
+        <ScrollView
+          contentContainerStyle={styles.sheetContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {step === "setup" ? (
+            <>
+              <Text style={styles.stepTag}>1 · MODE & PLAYERS</Text>
+              <Text style={styles.label}>Mode</Text>
+              <View style={styles.row}>
+                <Chip
+                  selected={mode === "quick"}
+                  label="Quick"
+                  onPress={() => chooseMode("quick")}
+                />
+                <Chip
+                  selected={mode === "teamup"}
+                  label="Team Up"
+                  onPress={() => chooseMode("teamup")}
+                />
+              </View>
+              <Text style={styles.label}>Players</Text>
+              <View style={styles.row}>
+                {[2, 3, 4, 5, 6].map((n) => {
+                  const disabled = mode === "teamup" && n !== 4 && n !== 6;
+                  return (
+                    <Chip
+                      key={n}
+                      selected={players === n}
+                      disabled={disabled}
+                      label={String(n)}
+                      onPress={() => setPlayers(n)}
+                    />
+                  );
+                })}
+              </View>
+              <Text style={styles.note}>
+                {mode === "quick"
+                  ? "Quick: first token home wins."
+                  : "Team Up: 4 or 6 players, partners alternate seats."}
+              </Text>
+              <TouchableOpacity
+                style={styles.btnStart}
+                onPress={() => setStep("lobby")}
+              >
+                <Text style={styles.btnStartText}>NEXT — LOBBY</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <Text style={styles.stepTag}>
+                2 · LOBBY · {mode === "quick" ? "QUICK" : "TEAM UP"}
+              </Text>
+              <Text style={styles.label}>Names & colours</Text>
+              {Array.from({ length: players }).map((_, i) => (
+                <View key={i} style={styles.playerCard}>
+                  <View
+                    style={[
+                      styles.avatarDot,
+                      { backgroundColor: seatColors[i] },
+                    ]}
+                  />
+                  <TextInput
+                    placeholder={`Player ${i + 1}`}
+                    value={names[i] ?? ""}
+                    onChangeText={(t) => {
+                      const next = [...names];
+                      next[i] = t;
+                      setNames(next);
+                    }}
+                    style={styles.nameInput}
+                    placeholderTextColor={colors.text.muted}
+                  />
+                  <View style={styles.swatchRow}>
+                    {SEAT_COLORS.map((c) => (
+                      <TouchableOpacity
+                        key={c}
+                        onPress={() => pickColor(i, c)}
+                        style={[
+                          styles.swatch,
+                          { backgroundColor: c },
+                          seatColors[i] === c && styles.swatchActive,
+                        ]}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ))}
+              <View style={styles.navRow}>
                 <TouchableOpacity
-                  style={{ flex: 1 }}
-                  onPress={() => {
-                    const ms = parseSavedMatch(g.matchStateJson);
-                    if (ms) {
-                      setResumeState(ms);
-                      setResumeNames(g.playerNames);
-                      setStarted(true);
-                    }
-                  }}
+                  style={styles.btnBack}
+                  onPress={() =>
+                    initialStep === "lobby" ? onBack() : setStep("setup")
+                  }
                 >
-                  <Text style={styles.savedName}>{g.id}</Text>
-                  <Text style={styles.savedMeta}>
-                    {g.playerNames.join(", ")}
-                  </Text>
+                  <Text style={styles.btnBackText}>BACK</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={styles.savedDel}
-                  onPress={async () => {
-                    setSaved(await deleteSavedGame(g.id));
+                  style={styles.btnStartFlex}
+                  onPress={() => {
+                    setResumeState(null);
+                    setStarted(true);
                   }}
                 >
-                  <Text style={styles.savedDelText}>Delete</Text>
+                  <Text style={styles.btnStartText}>START</Text>
                 </TouchableOpacity>
               </View>
-            ))}
-          </View>
-        )}
+            </>
+          )}
+
+          {saved.length > 0 && (
+            <View style={{ marginTop: 18, width: "100%" }}>
+              <Text style={styles.label}>Saved games (offline)</Text>
+              {saved.map((g) => (
+                <View key={g.id} style={styles.savedRow}>
+                  <TouchableOpacity
+                    style={{ flex: 1 }}
+                    onPress={() => {
+                      const ms = parseSavedMatch(g.matchStateJson);
+                      if (ms) {
+                        setResumeState(ms);
+                        setResumeNames(g.playerNames);
+                        setStarted(true);
+                      }
+                    }}
+                  >
+                    <Text style={styles.savedName}>{g.id}</Text>
+                    <Text style={styles.savedMeta}>
+                      {g.playerNames.join(", ")}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.savedDel}
+                    onPress={async () => {
+                      setSaved(await deleteSavedGame(g.id));
+                    }}
+                  >
+                    <Text style={styles.savedDelText}>Delete</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
+
+          <TouchableOpacity style={styles.linkBack} onPress={onBack}>
+            <Text style={styles.linkBackText}>← Back</Text>
+          </TouchableOpacity>
+        </ScrollView>
       </View>
     </View>
-  );
-}
-
-function SvgCircle() {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 16 16">
-      <Circle cx="8" cy="8" r="7" />
-    </Svg>
   );
 }
 
@@ -191,17 +274,30 @@ function Chip({
   selected,
   label,
   onPress,
+  disabled,
 }: {
   selected: boolean;
   label: string;
   onPress: () => void;
+  disabled?: boolean;
 }) {
   return (
     <TouchableOpacity
-      style={[styles.chip, selected && styles.chipSelected]}
+      disabled={disabled}
+      style={[
+        styles.chip,
+        selected && styles.chipSelected,
+        disabled && styles.chipDisabled,
+      ]}
       onPress={onPress}
     >
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+      <Text
+        style={[
+          styles.chipText,
+          selected && styles.chipTextSelected,
+          disabled && styles.chipTextDisabled,
+        ]}
+      >
         {label}
       </Text>
     </TouchableOpacity>
@@ -211,38 +307,30 @@ function Chip({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   sheet: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
+    flex: 1,
+    marginTop: 40,
     borderTopWidth: 3,
     borderTopColor: "#F5B82E",
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     backgroundColor: "#1D52C9",
-    paddingTop: 44,
+    paddingTop: 28,
     paddingHorizontal: 16,
-    paddingBottom: 30,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.45,
-    shadowRadius: 24,
+    paddingBottom: 10,
   },
-  sheetContent: { flex: 1 },
+  sheetContent: { paddingBottom: 30 },
   handle: {
     position: "absolute",
     top: 8,
-    left: SCREEN_WIDTH / 2 - 22,
+    alignSelf: "center",
     width: 44,
     height: 5,
     borderRadius: 3,
     backgroundColor: "#7FA4F5",
+    left: SCREEN_WIDTH / 2 - 22,
   },
   title: {
-    position: "absolute",
-    top: -19,
-    left: SCREEN_WIDTH / 2,
-    transform: [{ translateX: -SCREEN_WIDTH / 2 }],
+    alignSelf: "center",
     backgroundColor: "#D7263D",
     color: "#fff",
     paddingHorizontal: 32,
@@ -250,10 +338,14 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     fontFamily: "LilitaOne_400Regular",
     fontSize: 22,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
+    marginBottom: 10,
+  },
+  stepTag: {
+    color: "#FFD34D",
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 14,
+    letterSpacing: 1,
+    marginTop: 6,
   },
   label: {
     fontSize: 13,
@@ -262,11 +354,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 6,
   },
-  row: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 10,
-  },
+  row: { flexDirection: "row", gap: 10, marginBottom: 10 },
   chip: {
     flex: 1,
     height: 48,
@@ -276,49 +364,73 @@ const styles = StyleSheet.create({
     borderColor: "#7FA4F5",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
   },
-  chipSelected: {
-    backgroundColor: "#E59A0B",
-    borderColor: "#fff3c4",
-  },
-  chipText: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 20,
-    color: "#fff",
-  },
-  chipTextSelected: {
-    color: "#2B1A00",
-  },
-  note: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#DCE8FF",
-    marginTop: 10,
-  },
-  nameRow: {
+  chipSelected: { backgroundColor: "#E59A0B", borderColor: "#fff3c4" },
+  chipDisabled: { opacity: 0.35 },
+  chipText: { fontFamily: "LilitaOne_400Regular", fontSize: 20, color: "#fff" },
+  chipTextSelected: { color: "#2B1A00" },
+  chipTextDisabled: { color: "#9CC2FF" },
+  note: { fontSize: 12, fontWeight: "800", color: "#DCE8FF", marginTop: 10 },
+  playerCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
+    backgroundColor: "#173F9E",
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: "#4F7BE0",
+    padding: 8,
     marginBottom: 8,
+    flexWrap: "wrap",
   },
   avatarDot: {
     width: 16,
     height: 16,
     borderRadius: 8,
+    borderWidth: 2,
+    borderColor: "#fff",
   },
   nameInput: {
     flex: 1,
-    height: 46,
-    borderRadius: 12,
+    minWidth: 90,
+    height: 42,
+    borderRadius: 10,
     backgroundColor: "#F4F7FF",
-    color: "#4A5A80",
-    paddingHorizontal: 12,
+    color: "#2B1A00",
+    paddingHorizontal: 10,
     fontWeight: "800",
-    fontSize: 15,
+    fontSize: 14,
+  },
+  swatchRow: {
+    flexDirection: "row",
+    gap: 6,
+    width: "100%",
+    justifyContent: "center",
+    marginTop: 4,
+  },
+  swatch: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: "#ffffff55",
+  },
+  swatchActive: { borderColor: "#fff", transform: [{ scale: 1.15 }] },
+  navRow: { flexDirection: "row", gap: 10, marginTop: 16 },
+  btnBack: {
+    height: 56,
+    paddingHorizontal: 20,
+    borderRadius: 14,
+    backgroundColor: "#173F9E",
+    borderWidth: 3,
+    borderColor: "#7FA4F5",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  btnBackText: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 18,
+    color: "#fff",
   },
   btnStart: {
     width: "100%",
@@ -330,14 +442,20 @@ const styles = StyleSheet.create({
     borderColor: "#fff3c4",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
+  },
+  btnStartFlex: {
+    flex: 1,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: "#E59A0B",
+    borderWidth: 3,
+    borderColor: "#fff3c4",
+    alignItems: "center",
+    justifyContent: "center",
   },
   btnStartText: {
     fontFamily: "LilitaOne_400Regular",
-    fontSize: 24,
+    fontSize: 22,
     letterSpacing: 0.5,
     color: "#2B1A00",
   },
@@ -371,4 +489,6 @@ const styles = StyleSheet.create({
     borderColor: "#FF8A96",
   },
   savedDelText: { color: "#FF8A96", fontWeight: "800", fontSize: 12 },
+  linkBack: { alignSelf: "center", marginTop: 18, padding: 8 },
+  linkBackText: { color: "#B9CBF5", fontWeight: "800", fontSize: 13 },
 });

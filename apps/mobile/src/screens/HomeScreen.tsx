@@ -112,6 +112,11 @@ type Props = {
   onProfile?: () => void;
   onSettings?: () => void;
   onFriends?: () => void;
+  onPassNPlay?: (
+    mode: "quick" | "teamup",
+    players: number,
+    step?: "lobby" | "setup",
+  ) => void;
   displayName?: string;
   avatarIndex?: number;
 };
@@ -122,6 +127,7 @@ export function HomeScreen({
   onProfile,
   onSettings,
   onFriends,
+  onPassNPlay,
   displayName,
   avatarIndex = 0,
 }: Props): React.ReactNode {
@@ -132,10 +138,13 @@ export function HomeScreen({
     kind: "info" | "success" | "error" | "warn";
   } | null>(null);
   const [showJoinCreateSheet, setShowJoinCreateSheet] = useState(false);
+  const [showPassSheet, setShowPassSheet] = useState(false);
+  const [passMode, setPassMode] = useState<"quick" | "teamup">("quick");
+  const [passPlayers, setPassPlayers] = useState(4);
   const sheetAnim = useRef(new Animated.Value(400)).current;
 
   useEffect(() => {
-    if (showJoinCreateSheet) {
+    if (showJoinCreateSheet || showPassSheet) {
       sheetAnim.setValue(400);
       Animated.spring(sheetAnim, {
         toValue: 0,
@@ -144,7 +153,7 @@ export function HomeScreen({
         tension: 65,
       }).start();
     }
-  }, [showJoinCreateSheet, sheetAnim]);
+  }, [showJoinCreateSheet, showPassSheet, sheetAnim]);
   const [code, setCode] = useState("");
   const digits = code.split("").slice(0, 6);
   const [activeTab, setActiveTab] = useState("join" as "join" | "create");
@@ -658,6 +667,263 @@ export function HomeScreen({
         </View>
       )}
 
+      {/* Pass N Play Sheet */}
+      {showPassSheet && (
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 999,
+          }}
+        >
+          <TouchableOpacity
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: "rgba(0,0,0,0.55)",
+            }}
+            activeOpacity={1}
+            onPress={() => setShowPassSheet(false)}
+          />
+          <Animated.View
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              transform: [{ translateY: sheetAnim }],
+            }}
+          >
+            <View
+              style={{
+                backgroundColor: "#1D52C9",
+                borderTopWidth: S(3),
+                borderTopColor: palette.gold,
+                borderTopLeftRadius: S(28),
+                borderTopRightRadius: S(28),
+                paddingTop: S(44),
+                paddingHorizontal: S(16),
+                paddingBottom: S(30),
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: -8 },
+                shadowOpacity: 0.45,
+                shadowRadius: 24,
+              }}
+            >
+              <View
+                style={{
+                  width: S(44),
+                  height: S(5),
+                  borderRadius: S(3),
+                  backgroundColor: "#7FA4F5",
+                  alignSelf: "center",
+                  marginBottom: S(16),
+                }}
+              />
+              <View
+                style={{
+                  position: "absolute",
+                  top: -S(19),
+                  left: S(SCREEN_WIDTH / 2),
+                  transform: [{ translateX: -SCREEN_WIDTH / 2 }],
+                  backgroundColor: "#D7263D",
+                  paddingHorizontal: S(32),
+                  paddingVertical: S(5),
+                  borderRadius: S(6),
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(22),
+                    color: "#fff",
+                    letterSpacing: S(1),
+                  }}
+                >
+                  PASS N PLAY
+                </Text>
+              </View>
+
+              <Text
+                style={{
+                  fontSize: S(13),
+                  fontWeight: "800",
+                  color: "#DCE8FF",
+                  marginBottom: S(6),
+                }}
+              >
+                Mode
+              </Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  backgroundColor: "#0A1F57",
+                  borderRadius: S(14),
+                  padding: S(4),
+                  gap: S(4),
+                  marginBottom: S(14),
+                }}
+              >
+                {(
+                  [
+                    { key: "quick", label: "Quick" },
+                    { key: "teamup", label: "Team Up" },
+                  ] as const
+                ).map((m) => (
+                  <TouchableOpacity
+                    key={m.key}
+                    activeOpacity={0.9}
+                    onPress={() => {
+                      setPassMode(m.key);
+                      if (
+                        m.key === "teamup" &&
+                        passPlayers !== 4 &&
+                        passPlayers !== 6
+                      )
+                        setPassPlayers(4);
+                    }}
+                    style={{
+                      flex: 1,
+                      height: S(40),
+                      borderRadius: S(10),
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor:
+                        passMode === m.key ? "#F5B82E" : undefined,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: "LilitaOne_400Regular",
+                        fontSize: S(18),
+                        color: passMode === m.key ? "#2B1A00" : "#B9CBF5",
+                      }}
+                    >
+                      {m.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text
+                style={{
+                  fontSize: S(13),
+                  fontWeight: "800",
+                  color: "#DCE8FF",
+                  marginBottom: S(6),
+                }}
+              >
+                Players
+              </Text>
+              <View style={{ flexDirection: "row", gap: S(8) }}>
+                {[2, 3, 4, 5, 6].map((n) => {
+                  const disabled = passMode === "teamup" && n !== 4 && n !== 6;
+                  const selected = passPlayers === n;
+                  return (
+                    <TouchableOpacity
+                      key={n}
+                      disabled={disabled}
+                      activeOpacity={0.9}
+                      onPress={() => setPassPlayers(n)}
+                      style={{
+                        flex: 1,
+                        height: S(48),
+                        borderRadius: S(12),
+                        backgroundColor: selected ? "#E59A0B" : "#173F9E",
+                        borderWidth: S(2),
+                        borderColor: selected ? "#fff3c4" : "#7FA4F5",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        opacity: disabled ? 0.35 : 1,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: "LilitaOne_400Regular",
+                          fontSize: S(20),
+                          color: selected ? "#2B1A00" : "#fff",
+                        }}
+                      >
+                        {n}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <Text
+                style={{
+                  fontSize: S(12),
+                  fontWeight: "800",
+                  color: "#DCE8FF",
+                  marginTop: S(12),
+                }}
+              >
+                {passMode === "quick"
+                  ? "Quick: first token home wins."
+                  : "Team Up: 4 or 6 players, partners alternate seats."}
+              </Text>
+
+              <TouchableOpacity
+                style={{
+                  width: "100%",
+                  height: S(56),
+                  marginTop: S(18),
+                  borderRadius: S(14),
+                  backgroundColor: "#E59A0B",
+                  borderWidth: S(3),
+                  borderColor: "#fff3c4",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: S(4) },
+                  shadowOpacity: 1,
+                  shadowRadius: 0,
+                }}
+                onPress={() => {
+                  setShowPassSheet(false);
+                  void onPassNPlay?.(passMode, passPlayers, "lobby");
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(24),
+                    letterSpacing: S(0.5),
+                    color: "#2B1A00",
+                  }}
+                >
+                  CONTINUE
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={{ alignSelf: "center", marginTop: S(14), padding: S(6) }}
+                onPress={() => {
+                  setShowPassSheet(false);
+                  void onPassNPlay?.(passMode, passPlayers, "setup");
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: S(13),
+                    fontWeight: "800",
+                    color: "#B9CBF5",
+                  }}
+                >
+                  Resume saved game
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        </View>
+      )}
+
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
@@ -949,7 +1215,11 @@ export function HomeScreen({
               key={mode.key}
               mode={mode}
               size={s}
-              onPress={() => onLocked(mode.label)}
+              locked={mode.key !== "pass"}
+              onPress={() => {
+                if (mode.key === "pass") setShowPassSheet(true);
+                else onLocked(mode.label);
+              }}
             />
           ))}
         </View>
@@ -1129,10 +1399,12 @@ function ModeTile({
   mode,
   size,
   onPress,
+  locked = true,
 }: {
   mode: Mode;
   size: number;
   onPress: () => void;
+  locked?: boolean;
 }) {
   const S = (n: number) => n * size;
   return (
@@ -1168,6 +1440,7 @@ function ModeTile({
             borderRadius: S(10),
             paddingHorizontal: S(8),
             paddingVertical: S(1),
+            display: locked ? "flex" : "none",
           }}
         >
           <Text

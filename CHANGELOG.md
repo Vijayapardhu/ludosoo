@@ -4,6 +4,10 @@ All notable changes. Semantic-ish versioning per package later. `Unreleased` unt
 
 ## Unreleased
 
+### Pass N Play bottom drawer + offline mode entry (2026-12-01)
+- Home `PASS N PLAY` tile now opens a bottom drawer styled like the Play-with-Friends sheet (Quick default / Team Up; players 2–6, Team Up limited to 4 or 6) and no longer shows a `SOON` badge.
+- `CONTINUE` goes straight to the lobby step (names + seat colours → `START` → board); `Resume saved game` keeps the saved-games step reachable.
+
 ### Sprint 0.2 — repository & development environment scaffold (2026-11-30)
 - npm-workspaces monorepo; strict TS `tsconfig.base.json`; ESLint 9 flat + `@typescript-eslint`; Prettier; `.gitignore`; `.env.example`.
 - Packages scaffolds: `@ludo/game-engine`, `@ludo/protocol`, `@ludo/config`, `@ludo/firebase`, `@ludo/ui`; `@ludo/game-server`, `@ludo/functions`; `@ludo/mobile` (Expo SDK58 RN blank-typescript); `@ludo/web`, `@ludo/admin`.
