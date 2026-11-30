@@ -1,14 +1,17 @@
 import "@react-native-firebase/app";
-import React from "react";
+import React, { useState } from "react";
 import { useFonts, LilitaOne_400Regular } from "@expo-google-fonts/lilita-one";
 import { Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
-import { RootNavigator } from "./src/navigation/RootNavigator";
 import { ScreenBackground } from "./src/components/ScreenBackground";
 import { Loader } from "./src/components/ui/Loader";
+import { AuthScreen } from "./src/auth/AuthScreen";
+import { HomeScreen } from "./src/screens/HomeScreen";
+import { GameScreen } from "./src/screens/GameScreen";
 
 function AppInner() {
   const { initializing, user } = useAuth();
+  const [showGame, setShowGame] = useState(false);
   if (initializing) {
     return (
       <ScreenBackground>
@@ -16,7 +19,9 @@ function AppInner() {
       </ScreenBackground>
     );
   }
-  return <RootNavigator />;
+  if (!user) return <AuthScreen />;
+  if (showGame) return <GameScreen onLeave={() => setShowGame(false)} />;
+  return <HomeScreen onPlay={() => setShowGame(true)} />;
 }
 
 export default function App() {

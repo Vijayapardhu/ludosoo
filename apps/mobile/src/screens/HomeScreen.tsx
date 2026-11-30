@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { useAuth } from "../auth/AuthContext";
 import { GameSession } from "../ws/GameSession";
-import { useNavigation } from "@react-navigation/native";
+
 import { ScreenBackground } from "../components/ScreenBackground";
 import { GameButton } from "../components/ui/GameButton";
 import { GameTile } from "../components/ui/GameTile";
@@ -172,13 +172,12 @@ function Icon({ name }: { name: string }) {
   );
 }
 
-export function HomeScreen(): React.JSX.Element {
+export function HomeScreen({ onPlay }: { onPlay?: () => void }): React.JSX.Element {
   const { user, isGuest } = useAuth();
-  const navigation = useNavigation<any>();
 
   const onTilePress = (key: string) => {
     if (key === "friends") {
-      navigation.navigate("CreateRoom");
+      onPlay?.();
     } else {
       // Coming soon
     }
