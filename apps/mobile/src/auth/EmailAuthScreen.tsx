@@ -112,41 +112,12 @@ export function EmailAuthScreen({ onBack }: Props): React.ReactNode {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Header: back + brand */}
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              paddingHorizontal: S(24),
-              paddingTop: S(50),
-            }}
-          >
-            <TouchableOpacity
-              activeOpacity={0.9}
-              onPress={onBack}
-              style={{
-                width: S(44),
-                height: S(44),
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: "Nunito_800ExtraBold",
-                  fontSize: S(22),
-                  color: palette.textPrimary,
-                }}
-              >
-                {"\u2190"}
-              </Text>
-            </TouchableOpacity>
+          <View style={{ alignItems: "center", paddingTop: S(50) }}>
             <View
               style={{
                 flexDirection: "row",
                 justifyContent: "center",
                 gap: S(8),
-                flex: 1,
               }}
             >
               {PAWN_COLORS.map((color) => (
@@ -165,7 +136,6 @@ export function EmailAuthScreen({ onBack }: Props): React.ReactNode {
                 </Svg>
               ))}
             </View>
-            <View style={{ width: S(44) }} />
           </View>
 
           <Text
@@ -185,6 +155,39 @@ export function EmailAuthScreen({ onBack }: Props): React.ReactNode {
           </Text>
 
           <View style={{ marginTop: S(193), paddingHorizontal: S(24) }}>
+            {/* Back to main login */}
+            <TouchableOpacity activeOpacity={0.9} onPress={onBack}>
+              <LinearGradient
+                colors={[palette.blue, palette.blueDark]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{
+                  height: S(48),
+                  borderRadius: S(14),
+                  borderWidth: S(2),
+                  borderColor: "#7FA4F5",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  shadowColor: "#0B2670",
+                  shadowOffset: { width: 0, height: S(4) },
+                  shadowOpacity: 1,
+                  shadowRadius: 0,
+                  elevation: 4,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "LilitaOne_400Regular",
+                    fontSize: S(19),
+                    letterSpacing: S(0.5),
+                    color: "#fff",
+                  }}
+                >
+                  Back
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+
             {/* Log In / Register tabs */}
             <View style={{ flexDirection: "row", marginBottom: S(14) }}>
               {(["login", "register"] as const).map((m) => {
