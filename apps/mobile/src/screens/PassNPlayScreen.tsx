@@ -1,4 +1,12 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { PassNPlayGame } from "./PassNPlayGame";
+import {
+  listSavedGames,
+  deleteSavedGame,
+  parseSavedMatch,
+  type SavedGame,
+} from "../offline/passNPlaySave";
+import type { MatchState } from "@ludo/game-engine";
 import {
   View,
   Text,
@@ -24,8 +32,37 @@ export function PassNPlayScreen({ onBack }: Props): React.ReactNode {
     "Player 3",
     "Player 4",
   ]);
+  const [started, setStarted] = useState(false);
+  const [saved, setSaved] = useState<SavedGame[]>([]);
+  const [resumeState, setResumeState] = useState<MatchState | null>(null);
+  const [resumeNames, setResumeNames] = useState<string[]>([]);
+
+  const refreshSaved = useCallback(() => {
+    void listSavedGames().then(setSaved);
+  }, []);
+
+  useEffect(() => {
+    refreshSaved();
+  }, [refreshSaved]);
 
   const PLAYER_COLORS = ["#E53946", "#22A858", "#FFD21F", "#2BA3F5"];
+
+  if (started) {
+    const gamePlayers = names
+      .slice(0, players)
+      .map((n, i) => n.trim() || `Player ${i + 1}`);
+    return (
+      <PassNPlayGame
+        players={resumeState ? resumeNames : gamePlayers}
+        initialState={resumeState ?? undefined}
+        onExit={() => {
+          setStarted(false);
+          setResumeState(null);
+          refreshSaved();
+        }}
+      />
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -72,7 +109,7 @@ export function PassNPlayScreen({ onBack }: Props): React.ReactNode {
           Team Up needs 4 or 6 players. Quick: first token home wins.
         </Text>
         <Text style={styles.label}>Player names</Text>
-        {names.map((name, i) => (
+        {Array.from({ length: players }).map((_, i) => (
           <View key={i} style={styles.nameRow}>
             <View
               style={[styles.avatarDot, { backgroundColor: PLAYER_COLORS[i] }]}
@@ -81,9 +118,11 @@ export function PassNPlayScreen({ onBack }: Props): React.ReactNode {
             </View>
             <TextInput
               placeholder={`Player ${i + 1}`}
-              value={names[i]}
+              value={names[i] ?? ""}
               onChangeText={(t) => {
                 const next = [...names];
+                while (next.length < players)
+                  next.push(`Player ${next.length + 1}`);
                 next[i] = t;
                 setNames(next);
               }}
@@ -92,9 +131,49 @@ export function PassNPlayScreen({ onBack }: Props): React.ReactNode {
             />
           </View>
         ))}
-        <TouchableOpacity style={styles.btnStart} onPress={() => {}}>
+        <TouchableOpacity
+          style={styles.btnStart}
+          onPress={() => {
+            setResumeState(null);
+            setStarted(true);
+          }}
+        >
           <Text style={styles.btnStartText}>START</Text>
         </TouchableOpacity>
+
+        {saved.length > 0 && (
+          <View style={{ marginTop: 14, width: "100%" }}>
+            <Text style={styles.label}>Saved games (offline)</Text>
+            {saved.map((g) => (
+              <View key={g.id} style={styles.savedRow}>
+                <TouchableOpacity
+                  style={{ flex: 1 }}
+                  onPress={() => {
+                    const ms = parseSavedMatch(g.matchStateJson);
+                    if (ms) {
+                      setResumeState(ms);
+                      setResumeNames(g.playerNames);
+                      setStarted(true);
+                    }
+                  }}
+                >
+                  <Text style={styles.savedName}>{g.id}</Text>
+                  <Text style={styles.savedMeta}>
+                    {g.playerNames.join(", ")}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.savedDel}
+                  onPress={async () => {
+                    setSaved(await deleteSavedGame(g.id));
+                  }}
+                >
+                  <Text style={styles.savedDelText}>Delete</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
     </View>
   );
@@ -262,4 +341,34 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     color: "#2B1A00",
   },
+  savedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#173F9E",
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: "#7FA4F5",
+    padding: 10,
+    marginTop: 8,
+  },
+  savedName: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 15,
+    color: "#FFD34D",
+  },
+  savedMeta: {
+    color: "#DCE8FF",
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: 2,
+  },
+  savedDel: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: "#FF8A96",
+  },
+  savedDelText: { color: "#FF8A96", fontWeight: "800", fontSize: 12 },
 });
