@@ -1,5 +1,5 @@
 import "@react-native-firebase/app";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { BackHandler, Alert, Platform } from "react-native";
 import { useFonts, LilitaOne_400Regular } from "@expo-google-fonts/lilita-one";
 import { Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
@@ -53,7 +53,6 @@ function AppInner() {
   const [showComputer, setShowComputer] = useState(false);
   const [showPassNPlay, setShowPassNPlay] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
-  const backHandlerRef = useRef<(() => boolean) | null>(null);
 
   const isHomeScreen =
     !initializing &&
@@ -77,14 +76,10 @@ function AppInner() {
   useEffect(() => {
     if (Platform.OS !== "android") return undefined;
     const onBack = () => {
-      if (showExitConfirm) {
-        return true;
-      }
       if (isHomeScreen) {
         setShowExitConfirm(true);
         return true;
       }
-      // Go back to home from any other screen
       setShowCreateRoom(false);
       setShowJoinRoom(false);
       setShowLobby(false);
@@ -98,18 +93,10 @@ function AppInner() {
       setShowResult(false);
       return true;
     };
-    backHandlerRef.current = onBack;
     (BackHandler as any).addEventListener("hardwareBackPress", onBack);
-    return () => {
-      if (backHandlerRef.current) {
-        (BackHandler as any).removeEventListener(
-          "hardwareBackPress",
-          backHandlerRef.current,
-        );
-        backHandlerRef.current = null;
-      }
-    };
-  }, [showExitConfirm, isHomeScreen]);
+    return () =>
+      (BackHandler as any).removeEventListener("hardwareBackPress", onBack);
+  }, [isHomeScreen]);
 
   if (showExitConfirm) {
     Alert.alert(
