@@ -17,6 +17,8 @@ import { CreateRoomScreen } from "./src/screens/CreateRoomScreen";
 import { JoinRoomScreen } from "./src/screens/JoinRoomScreen";
 import { LobbyScreen } from "./src/screens/LobbyScreen";
 import { ResultScreen } from "./src/screens/ResultScreen";
+import { SettingsScreen } from "./src/screens/SettingsScreen";
+import { FriendsScreen } from "./src/screens/FriendsScreen";
 
 function AppInner() {
   const { initializing, user } = useAuth();
@@ -29,6 +31,8 @@ function AppInner() {
   const [showCreateRoom, setShowCreateRoom] = useState(false);
   const [showJoinRoom, setShowJoinRoom] = useState(false);
   const [showLobby, setShowLobby] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showFriends, setShowFriends] = useState(false);
 
   if (initializing) {
     return <SplashScreen />;
@@ -77,6 +81,12 @@ function AppInner() {
   if (showResult) {
     return <ResultScreen standings={matchResult} onRematch={() => setShowResult(false)} onHome={() => setShowResult(false)} />;
   }
+  if (showSettings) {
+    return <SettingsScreen onBack={() => setShowSettings(false)} />;
+  }
+  if (showFriends) {
+    return <FriendsScreen onBack={() => setShowFriends(false)} />;
+  }
   if (showGame) return (
     <GameScreen
       onLeave={() => setShowGame(false)}
@@ -92,6 +102,8 @@ function AppInner() {
     <HomeScreen
       onPlay={() => setShowCreateRoom(true)}
       onProfile={() => setShowProfile(true)}
+      onSettings={() => setShowSettings(true)}
+      onFriends={() => setShowFriends(true)}
     />
   );
 }

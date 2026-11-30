@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { View, Text, TouchableOpacity, TextInput, Image, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle, Rect, Path } from "react-native-svg";
 import { useAuth } from "../auth/AuthContext";
 import { GameButton } from "../components/ui/GameButton";
+import { Toast } from "../components/ui/Toast";
 import { colors, spacing, typography, radii } from "../theme";
 
 const loginCharacter = require("../../assets/images/login-character.png");
@@ -27,9 +27,47 @@ export function LoginScreen(): React.ReactNode {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showEmailPass, setShowEmailPass] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    kind: "info" | "success" | "error" | "warn";
+  } | null>(null);
 
   if (initializing) return null;
+
+  const showToast = (message: string, kind: "info" | "success" | "error" | "warn" = "error") => {
+    setToast({ message, kind });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  const userFriendlyError = (e: unknown): string => {
+    const msg = (e as Error)?.message || "Something went wrong";
+    const m = msg.toLowerCase();
+    if (m.includes("invalid email") || m.includes("malformed"))
+      return "Please enter a valid email address";
+    if (m.includes("user not found") || m.includes("user-not-found"))
+      return "No account found with this email";
+    if (m.includes("wrong password") || m.includes("invalid-password"))
+      return "Incorrect password. Please try again";
+    if (m.includes("email already in use") || m.includes("already exists"))
+      return "An account with this email already exists";
+    if (m.includes("network") || m.includes("network-request-failed"))
+      return "No internet connection. Please try again";
+    if (m.includes("too many requests") || m.includes("rate limit"))
+      return "Too many attempts. Please wait and try again";
+    if (m.includes("weak password")) return "Password is too weak. Please try again";
+    return "Something went wrong. Please try again";
+  };
+
+  const wrap = async (fn: () => Promise<void>) => {
+    try {
+      setToast(null);
+      await fn();
+    } catch (e) {
+      showToast(userFriendlyError(e), "error");
+    }
+  };
+
+  const isLogin = mode === "login";
 
   if (user) {
     return (
@@ -53,17 +91,6 @@ export function LoginScreen(): React.ReactNode {
     );
   }
 
-  const wrap = async (fn: () => Promise<void>) => {
-    try {
-      setError(null);
-      await fn();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-
-  const isLogin = mode === "login";
-
   return (
     <View style={styles.root}>
       <LinearGradient
@@ -72,6 +99,8 @@ export function LoginScreen(): React.ReactNode {
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
+      {toast && <Toast message={toast.message} kind={toast.kind} visible onHide={() => setToast(null)} />}
+
       <View style={styles.content}>
         <View style={styles.logoWrap}>
           <Image source={loginCharacter} style={styles.characterImage} />
@@ -79,17 +108,6 @@ export function LoginScreen(): React.ReactNode {
         </View>
 
         <View style={styles.card}>
-          <View style={styles.tabs}>
-            <TabButton label="Log In" active={isLogin} onPress={() => setMode("login")} />
-            <TabButton label="Register" active={!isLogin} onPress={() => setMode("register")} />
-          </View>
-
-          {error ? (
-            <View style={styles.errorWrap}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
-
           {/* Primary: Continue with Google */}
           <GameButton
             title="Continue with Google"
@@ -109,7 +127,7 @@ export function LoginScreen(): React.ReactNode {
             onPress={() => void wrap(() => signInGuest())}
           />
 
-          {/* Secondary: Email + Password - hidden by default */}
+          {/* Secondary: Email + Password - hidden behind toggle */}
           <TouchableOpacity style={styles.emailPassToggle} onPress={() => setShowEmailPass(!showEmailPass)}>
             <Text style={[styles.emailPassLabel, showEmailPass && styles.emailPassLabelOpen]}>
               {showEmailPass ? "Hide email sign in" : "Sign in with email"}
@@ -118,9 +136,10 @@ export function LoginScreen(): React.ReactNode {
 
           {showEmailPass ? (
             <View style={styles.secondary}>
-              <Text style={styles.secondaryLabel}>
-                {isLogin ? "Log in with email" : "Register with email"}
-              </Text>
+              <View style={styles.tabs}>
+                <TabButton label="Log In" active={isLogin} onPress={() => setMode("login")} />
+                <TabButton label="Register" active={!isLogin} onPress={() => setMode("register")} />
+              </View>
               <View style={styles.fieldWrap}>
                 <TextInput
                   placeholder="Email"
@@ -144,7 +163,7 @@ export function LoginScreen(): React.ReactNode {
               </View>
               {isLogin ? (
                 <GameButton
-                  title="Log in"
+                  title="Sign in"
                   variant="blue"
                   onPress={() => void wrap(() => signInEmail(email, password))}
                 />
@@ -161,7 +180,7 @@ export function LoginScreen(): React.ReactNode {
                     />
                   </View>
                   <GameButton
-                    title="Register"
+                    title="Sign up"
                     variant="blue"
                     onPress={() => void wrap(() => signUpEmail(email, password))}
                   />
@@ -260,16 +279,6 @@ const styles = StyleSheet.create({
   tabLabelActive: {
     color: colors.text.primary,
   },
-  errorWrap: {
-    marginBottom: spacing[4],
-  },
-  errorText: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 13,
-    color: colors.error,
-    textAlign: "center",
-    marginBottom: spacing[2],
-  },
   divider: {
     flexDirection: "row",
     alignItems: "center",
@@ -301,13 +310,6 @@ const styles = StyleSheet.create({
   },
   secondary: {
     marginTop: spacing[3],
-  },
-  secondaryLabel: {
-    fontFamily: "Nunito_800ExtraBold",
-    fontSize: 13,
-    color: colors.text.muted,
-    marginBottom: spacing[3],
-    textAlign: "center",
   },
   fieldWrap: {
     marginBottom: spacing[3],

@@ -168,9 +168,13 @@ function Icon({ name }: { name: string }) {
 export function HomeScreen({
   onPlay,
   onProfile,
+  onSettings,
+  onFriends,
 }: {
   onPlay?: () => void;
   onProfile?: () => void;
+  onSettings?: () => void;
+  onFriends?: () => void;
 }): React.ReactNode {
   const { user, isGuest } = useAuth();
   const [toast, setToast] = useState<{
@@ -256,7 +260,7 @@ export function HomeScreen({
             <Path d="M3 7l9 7 9-7" />
           </Svg>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => {}}>
+        <TouchableOpacity style={styles.iconBtn} onPress={() => onSettings?.()}>
           <Svg
             width={22}
             height={22}
@@ -352,7 +356,7 @@ export function HomeScreen({
               t.label === "Profile"
                 ? onProfile
                 : t.label === "Friends"
-                  ? () => showToast("Friends coming soon", "info")
+                  ? onFriends
                   : undefined
             }
           >
