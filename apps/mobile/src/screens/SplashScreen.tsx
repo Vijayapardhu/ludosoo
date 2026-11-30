@@ -2,15 +2,16 @@ import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
-  ActivityIndicator,
   StyleSheet,
   Dimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Path } from "react-native-svg";
 import { useAuth } from "../auth/AuthContext";
-import { colors } from "../theme";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
+
+const PAWN_PATH = "M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z";
 
 export function SplashScreen(): React.ReactNode {
   const { initializing } = useAuth();
@@ -31,7 +32,9 @@ export function SplashScreen(): React.ReactNode {
         />
         <View style={styles.pawnRow}>
           {["#E53946", "#22A858", "#FFD21F", "#2BA3F5"].map((c, i) => (
-            <View key={i} style={[styles.pawn, { backgroundColor: c }]} />
+            <Svg key={i} width={30} height={38} viewBox="0 0 28 34">
+              <Path d={PAWN_PATH} fill={c} stroke="#fff" strokeWidth={2} />
+            </Svg>
           ))}
         </View>
         <Text style={styles.logo}>LUDOSOO</Text>
@@ -59,17 +62,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  pawn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    marginHorizontal: 4,
-  },
   logo: {
     position: "absolute",
+    left: 24,
+    right: 24,
     top: 420,
-    left: 0,
-    right: 0,
     textAlign: "center",
     fontFamily: "LilitaOne_400Regular",
     fontSize: 64,
@@ -104,7 +101,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    top: 496,
+    top: 580,
     textAlign: "center",
     fontSize: 13,
     fontWeight: "800",
