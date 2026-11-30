@@ -198,21 +198,35 @@ export function HomeScreen({
       {showJoinCreateSheet && (
         <View
           style={{
-            flex: 1,
-            backgroundColor: "#1D52C9",
-            borderTopWidth: S(3),
-            borderTopColor: palette.gold,
-            borderTopLeftRadius: S(28),
-            borderTopRightRadius: S(28),
-            paddingTop: S(44),
-            paddingHorizontal: S(16),
-            paddingBottom: S(30),
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: -8 },
-            shadowOpacity: 0.45,
-            shadowRadius: 24,
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: "rgba(0,0,0,0.55)",
+            zIndex: 999,
           }}
         >
+          <View
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: "#1D52C9",
+              borderTopWidth: S(3),
+              borderTopColor: palette.gold,
+              borderTopLeftRadius: S(28),
+              borderTopRightRadius: S(28),
+              paddingTop: S(44),
+              paddingHorizontal: S(16),
+              paddingBottom: S(30),
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: -8 },
+              shadowOpacity: 0.45,
+              shadowRadius: 24,
+            }}
+          >
           <View
             style={{
               width: S(44),
@@ -529,6 +543,7 @@ export function HomeScreen({
               </TouchableOpacity>
             </View>
           )}
+        </View>
         </View>
       )}
 
