@@ -352,6 +352,24 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ---
 
+## 2026-11-30 · Phase 6 — Sprint 6.2 — Match snapshots + server crash recovery
+
+- **Status:** `DONE`
+- **Goal:** Survive server crashes — restore in-progress matches from durable snapshots.
+- **Implementation:**
+  - `services/game-server/src/snapshot.ts` — `MatchSnapshots` class: `saveSnapshot(roomId, state, matchSequence)` writes to `matchSnapshots/{roomId}` via Firestore Admin SDK; `loadSnapshot(roomId)` reads it back. Server-only; deny-default rules block client writes.
+  - `services/game-server/src/recovery.ts` — `recoverRoom(roomManager, roomId)` loads a snapshot and restores the room via `RoomManager.restoreRoom()`.
+  - `services/game-server/src/room.ts` — added `restoreRoom(roomId, matchState)` to rebuild a room from a persisted match state (rebuilds seatToUid, starts turn timer); `applyAction` saves a snapshot (fire-and-forget) on every match state change.
+  - `services/game-server/src/server.ts` — `handleReconnect` tries snapshot recovery when room not found in memory (server restarted); re-sends authoritative snapshot + sequence number on recovery.
+- **Verification:** typecheck clean; lint clean; format clean; 23/23 tests pass; full gate GATE_OK.
+- **Acceptance gate:**
+  - Match snapshots saved on every state change (turn transitions, match end).
+  - Server crash recovery: reconnecting player restores room from Firestore snapshot.
+  - Reconnected player receives authoritative snapshot + current sequence number after recovery.
+  - No client can write snapshots (deny-default Firestore rules).
+
+---
+
 ## 2026-11-30 — Phase 2 — Sprint 2.3 — Presence + notifications (RTDB + FCM, NO Cloud Functions)
 
 - **Status:** `DONE` — gate met: RTDB presence node + deny-default rules; server-side FCM sender with failure isolation; unit tests; real-device FCM delivery verified twice on ZA222MJKMJ; presence heartbeat (AppState→RTDB) wired in mobile AuthContext.
