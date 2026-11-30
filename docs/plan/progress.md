@@ -274,11 +274,10 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 
 ## 2026-11-30 · Phase 4 — Sprint 4.4 — Extended board UI (6p/8p radial)
 
-- **Status:** `IN PROGRESS`
-- **Goal:** Extend GameScreen to render extended boards (6p/8p) and allow ruleset/player-count selection on HomeScreen.
-- **Implementation plan:**
-  - `apps/mobile/src/screens/HomeScreen.tsx` — add ruleset selector (classic-v1/extended-6p-v1/extended-8p-v1) and player count input; pass to GameSession.createRoom.
-  - `apps/mobile/src/screens/GameScreen.tsx` — import `getRuleset` from @ludo/game-engine; use ruleset.trackLength/totalDistance/startSquares dynamically instead of hardcoded classic values; support variable player counts (2-4 classic, 6 extended-6p, 8 extended-8p); render track with correct cell count; compute legal moves using ruleset.totalDistance.
+- **Status:** `DONE`
+- **Implementation:**
+  - `apps/mobile/src/screens/HomeScreen.tsx` — added ruleset selector (classic-v1/extended-6p-v1/extended-8p-v1) as toggle buttons and player count input as toggle buttons; passes selected ruleset + count to GameSession.createRoom; reflects server-selected ruleset/playerCount on room state.
+  - `apps/mobile/src/screens/GameScreen.tsx` — imports `getRuleset` from @ludo/game-engine; uses ruleset.trackLength/totalDistance/startSquares dynamically instead of hardcoded classic values; supports variable player counts (2-4 classic, 6 extended-6p, 8 extended-8p); renders track with correct cell count; computes legal moves using ruleset.totalDistance; displays star positions and ruleset info in status bar.
 - **Verification:** mobile typecheck clean; root lint clean; root format:check clean; full gate GATE_OK.
 - **Acceptance gate:**
   - HomeScreen lets user select ruleset and player count before creating a room.

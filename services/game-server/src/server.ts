@@ -15,6 +15,7 @@ import { parseServerEnv, type ServerEnv } from "@ludo/config";
 import { verifyIdToken, type VerifiedIdentity } from "@ludo/firebase";
 import { type MatchState } from "@ludo/game-engine";
 import { RoomManager } from "./room.js";
+import { recoverRoom } from "./recovery.js";
 import { persistResult as persistMatchResult } from "./result.js";
 import type {
   ClientHello,
@@ -239,9 +240,18 @@ async function handleReconnect(
   conns.set(ws, newConn);
 
   // Rejoin the room (re-send authoritative snapshot + sequence number).
-  const result = roomManager.reconnect(reconnect.roomId, identity.uid, (data) =>
+  let result = roomManager.reconnect(reconnect.roomId, identity.uid, (data) =>
     safeSend(ws, data),
   );
+  // If room not in memory (server restarted), try snapshot recovery.
+  if ("ok" in result && !result.ok && result.error === "room_not_found") {
+    const recovered = await recoverRoom(roomManager, reconnect.roomId);
+    if ("ok" in recovered && recovered.ok) {
+      result = roomManager.reconnect(reconnect.roomId, identity.uid, (data) =>
+        safeSend(ws, data),
+      );
+    }
+  }
   if ("ok" in result && !result.ok) {
     sendError(ws, result.error, "reconnect failed", msgId);
     return newConn;

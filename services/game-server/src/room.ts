@@ -21,6 +21,7 @@ import {
   type RulesetId,
 } from "@ludo/game-engine";
 import type { MatchEvent } from "./protocol.js";
+import { matchSnapshots } from "./snapshot.js";
 
 export interface RoomMember {
   readonly uid: string;
@@ -195,6 +196,46 @@ export class RoomManager {
       member.disconnectTimerId = null;
     }
     return { type: "room.state", roomId, state: room.matchState };
+  }
+
+  /**
+   * Restore a room from a persisted snapshot (server crash recovery).
+   * Creates the room with the given match state and starts the turn timer.
+   * Members are re-added when they reconnect via reconnect().
+   */
+  restoreRoom(roomId: string, matchState: MatchState): boolean {
+    if (this.rooms.has(roomId)) return false;
+    const ruleset = getRuleset(matchState.rulesetId as RulesetId);
+    if (!ruleset) return false;
+
+    const timer: TurnTimer = {
+      timeoutMs: ruleset.turnTimeoutMs,
+      graceMs: ruleset.reconnectGraceMs,
+      deadlineAt: null,
+      timerId: null,
+      graceTimerId: null,
+      autoPlayed: false,
+    };
+
+    const room: RoomInternal = {
+      roomId,
+      ruleset,
+      matchState,
+      members: new Map(),
+      seatToUid: new Map(),
+      createdAt: Date.now(),
+      processedMsgIds: new Set(),
+      timer,
+    };
+
+    // Rebuild seatToUid from match state players.
+    matchState.players.forEach((p) => {
+      room.seatToUid.set(p.seat, p.id);
+    });
+
+    this.rooms.set(roomId, room);
+    this.startTurnTimer(room);
+    return true;
   }
 
   /**
@@ -544,6 +585,13 @@ export class RoomManager {
 
     const newState = engineResult.value;
     room.matchState = newState;
+
+    // Persist snapshot for crash recovery (fire-and-forget; never blocks gameplay).
+    void matchSnapshots.saveSnapshot(
+      roomId,
+      newState,
+      room.matchState.matchSequence,
+    );
 
     member.lastSeenAt = Date.now();
     if (newState.turn.seat !== seat) {
