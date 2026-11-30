@@ -40,7 +40,11 @@ function isOccupied(id?: string | null): boolean {
   return !!id && !id.startsWith("__placeholder");
 }
 
-export function GameScreen(): React.JSX.Element {
+export function GameScreen({
+  onLeave,
+}: {
+  onLeave?: () => void;
+}): React.JSX.Element {
   const { user, signOut } = useAuth();
   const [status, setStatus] = useState<string | null>(null);
   const [matchState, setMatchState] = useState<MatchState | null>(null);
@@ -166,7 +170,12 @@ export function GameScreen(): React.JSX.Element {
         <View style={styles.headerButtons}>
           <Button
             title="Leave Room"
-            onPress={() => void wrap(async () => GameSession.leaveRoom())}
+            onPress={() =>
+              void wrap(async () => {
+                await GameSession.leaveRoom();
+                onLeave?.();
+              })
+            }
           />
           <Button title="Sign out" onPress={() => void wrap(() => signOut())} />
         </View>

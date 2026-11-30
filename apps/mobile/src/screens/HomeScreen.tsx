@@ -156,7 +156,12 @@ export function HomeScreen(): React.JSX.Element {
           <Button title="Create Room" onPress={handleCreateRoom} />
         </>
       ) : started ? (
-        <GameScreen />
+        <GameScreen
+          onLeave={() => {
+            setStarted(false);
+            setInRoom(false);
+          }}
+        />
       ) : (
         <>
           <Text style={styles.sectionLabel}>Room lobby</Text>
