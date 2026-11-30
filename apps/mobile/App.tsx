@@ -7,6 +7,7 @@ import { GameSession } from "./src/ws/GameSession";
 import { ScreenBackground } from "./src/components/ScreenBackground";
 import { Loader } from "./src/components/ui/Loader";
 import { LoginScreen } from "./src/auth/AuthScreen";
+import { EmailAuthScreen } from "./src/auth/EmailAuthScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { GameScreen } from "./src/screens/GameScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
@@ -36,6 +37,7 @@ function AppInner() {
   const [showGame, setShowGame] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(true);
+  const [showEmailAuth, setShowEmailAuth] = useState(false);
   const [setupDone, setSetupDone] = useState(false);
   const [displayName, setDisplayName] = useState<string | undefined>(undefined);
   const [avatarIndex, setAvatarIndex] = useState(0);
@@ -58,7 +60,11 @@ function AppInner() {
     return <OnboardingScreen onComplete={() => setShowOnboarding(false)} />;
   }
 
-  if (!user) return <LoginScreen />;
+  if (showEmailAuth) {
+    return <EmailAuthScreen onBack={() => setShowEmailAuth(false)} />;
+  }
+
+  if (!user) return <LoginScreen onEmailAuth={() => setShowEmailAuth(true)} />;
 
   // New accounts (guest / email) pick an avatar + display name before the home screen.
   if (!user.displayName && !setupDone) {

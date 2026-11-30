@@ -6,6 +6,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Path } from "react-native-svg";
@@ -18,28 +19,15 @@ import { palette, useDesignScale } from "../theme";
 const PAWN_PATH = "M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z";
 const PAWN_COLORS = [palette.red, palette.green, palette.yellow, palette.sky];
 
-type Mode = "login" | "register";
+type Props = {
+  onEmailAuth?: () => void;
+};
 
-export function LoginScreen(): React.ReactNode {
-  const {
-    initializing,
-    signInEmail,
-    signUpEmail,
-    signInGoogle,
-    signInGuest,
-    linkGuestWithEmail,
-    isGuest,
-  } = useAuth();
+export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
+  const { initializing, signInGoogle, signInGuest } = useAuth();
   const { s, artW } = useDesignScale(true);
   const S = (n: number) => n * s;
 
-  const [mode, setMode] = useState<Mode>("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showEmailPass, setShowEmailPass] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
     kind: "info" | "success" | "error" | "warn";
@@ -83,8 +71,6 @@ export function LoginScreen(): React.ReactNode {
       showToast(userFriendlyError(e), "error");
     }
   };
-
-  const isLogin = mode === "login";
 
   return (
     <GameBackground>
@@ -150,6 +136,17 @@ export function LoginScreen(): React.ReactNode {
               LUDOSOO
             </Text>
           </View>
+
+          <Image
+            source={require("../../assets/login-character.png")}
+            style={{
+              width: S(200),
+              height: S(200),
+              marginTop: S(24),
+              alignSelf: "center",
+              resizeMode: "contain",
+            }}
+          />
 
           <View style={{ marginTop: S(193), paddingHorizontal: S(24) }}>
             {/* Continue with Google */}
@@ -268,10 +265,11 @@ export function LoginScreen(): React.ReactNode {
               />
             </View>
 
-            {/* Use email */}
+            {/* Use email -> dedicated page */}
             <TouchableOpacity
               activeOpacity={0.9}
-              onPress={() => setShowEmailPass((v) => !v)}
+              disabled={!onEmailAuth}
+              onPress={() => void onEmailAuth?.()}
             >
               <LinearGradient
                 colors={[palette.blue, palette.blueDark]}
@@ -289,6 +287,7 @@ export function LoginScreen(): React.ReactNode {
                   shadowOpacity: 1,
                   shadowRadius: 0,
                   elevation: 4,
+                  opacity: onEmailAuth ? 1 : 0.5,
                 }}
               >
                 <Text
@@ -299,195 +298,10 @@ export function LoginScreen(): React.ReactNode {
                     color: "#fff",
                   }}
                 >
-                  {showEmailPass ? "Hide email" : "Use email"}
+                  Use email
                 </Text>
               </LinearGradient>
             </TouchableOpacity>
-
-            {showEmailPass ? (
-              <LinearGradient
-                colors={[palette.cardTop, palette.cardBottom]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0, y: 1 }}
-                style={{
-                  marginTop: S(22),
-                  borderRadius: S(22),
-                  borderWidth: S(3),
-                  borderColor: palette.gold,
-                  padding: S(16),
-                  shadowColor: "#000",
-                  shadowOffset: { width: 0, height: S(8) },
-                  shadowOpacity: 0.4,
-                  shadowRadius: S(18),
-                  elevation: 8,
-                }}
-              >
-                <View style={{ flexDirection: "row", marginBottom: S(14) }}>
-                  {(["login", "register"] as const).map((m) => {
-                    const active = mode === m;
-                    return (
-                      <TouchableOpacity
-                        key={m}
-                        onPress={() => setMode(m)}
-                        style={{
-                          flex: 1,
-                          paddingVertical: S(8),
-                          alignItems: "center",
-                          borderBottomWidth: S(3),
-                          borderBottomColor: active
-                            ? palette.gold
-                            : "rgba(255,255,255,0.2)",
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontFamily: "Nunito_800ExtraBold",
-                            fontSize: S(15),
-                            color: active
-                              ? palette.textPrimary
-                              : palette.textMuted,
-                          }}
-                        >
-                          {m === "login" ? "Log In" : "Register"}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <View style={{ gap: S(12) }}>
-                  <GameInput
-                    scale={s}
-                    placeholder="Email"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="email-address"
-                    value={email}
-                    onChangeText={setEmail}
-                  />
-
-                  <GameInput
-                    scale={s}
-                    placeholder="Password"
-                    secureTextEntry={!showPassword}
-                    value={password}
-                    onChangeText={setPassword}
-                    rightSlot={
-                      <TouchableOpacity
-                        onPress={() => setShowPassword((v) => !v)}
-                      >
-                        <Text
-                          style={{
-                            fontFamily: "Nunito_800ExtraBold",
-                            fontSize: S(12),
-                            color: palette.textInverse,
-                          }}
-                        >
-                          {showPassword ? "Hide" : "Show"}
-                        </Text>
-                      </TouchableOpacity>
-                    }
-                  />
-
-                  {!isLogin ? (
-                    <GameInput
-                      scale={s}
-                      placeholder="Confirm password"
-                      secureTextEntry={!showConfirmPassword}
-                      value={confirmPassword}
-                      onChangeText={setConfirmPassword}
-                      rightSlot={
-                        <TouchableOpacity
-                          onPress={() => setShowConfirmPassword((v) => !v)}
-                        >
-                          <Text
-                            style={{
-                              fontFamily: "Nunito_800ExtraBold",
-                              fontSize: S(12),
-                              color: palette.textInverse,
-                            }}
-                          >
-                            {showConfirmPassword ? "Hide" : "Show"}
-                          </Text>
-                        </TouchableOpacity>
-                      }
-                    />
-                  ) : null}
-                </View>
-
-                <TouchableOpacity
-                  activeOpacity={0.9}
-                  onPress={() =>
-                    void wrap(() =>
-                      isLogin
-                        ? signInEmail(email, password)
-                        : signUpEmail(email, password),
-                    )
-                  }
-                  style={{ marginTop: S(16) }}
-                >
-                  <LinearGradient
-                    colors={[palette.blue, palette.blueDark]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 0, y: 1 }}
-                    style={{
-                      height: S(48),
-                      borderRadius: S(14),
-                      borderWidth: S(2),
-                      borderColor: "#7FA4F5",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: "LilitaOne_400Regular",
-                        fontSize: S(19),
-                        letterSpacing: S(0.5),
-                        color: "#fff",
-                      }}
-                    >
-                      {isLogin ? "Sign in" : "Sign up"}
-                    </Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                {!isLogin && isGuest ? (
-                  <TouchableOpacity
-                    activeOpacity={0.9}
-                    onPress={() =>
-                      void wrap(() => linkGuestWithEmail(email, password))
-                    }
-                    style={{ marginTop: S(10) }}
-                  >
-                    <LinearGradient
-                      colors={[palette.goldBright, palette.goldDark]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 0, y: 1 }}
-                      style={{
-                        height: S(56),
-                        borderRadius: S(14),
-                        borderWidth: S(3),
-                        borderColor: palette.goldBorder,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: "LilitaOne_400Regular",
-                          fontSize: S(24),
-                          letterSpacing: S(0.5),
-                          color: palette.goldText,
-                        }}
-                      >
-                        Link guest account
-                      </Text>
-                    </LinearGradient>
-                  </TouchableOpacity>
-                ) : null}
-              </LinearGradient>
-            ) : null}
           </View>
 
           <View style={{ flex: 1, minHeight: S(24) }} />
