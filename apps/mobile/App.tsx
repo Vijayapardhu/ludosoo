@@ -9,18 +9,23 @@ import { AuthScreen } from "./src/auth/AuthScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { GameScreen } from "./src/screens/GameScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
+import { SplashScreen } from "./src/screens/SplashScreen";
+import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 
 function AppInner() {
   const { initializing, user } = useAuth();
   const [showGame, setShowGame] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
   if (initializing) {
-    return (
-      <ScreenBackground>
-        <Loader label="Loading Ludosoo..." />
-      </ScreenBackground>
-    );
+    return <SplashScreen />;
   }
+
+  if (showOnboarding && !user) {
+    return <OnboardingScreen onComplete={() => setShowOnboarding(false)} />;
+  }
+
   if (!user) return <AuthScreen />;
   if (showGame) return <GameScreen onLeave={() => setShowGame(false)} />;
   if (showProfile)
