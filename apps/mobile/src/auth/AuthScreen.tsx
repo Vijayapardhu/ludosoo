@@ -138,7 +138,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
             }}
           />
 
-          <View style={{ marginTop: S(193), paddingHorizontal: S(24) }}>
+          <View style={{ marginTop: S(16), paddingHorizontal: S(24) }}>
             {/* Continue with Google */}
             <TouchableOpacity
               activeOpacity={0.9}
