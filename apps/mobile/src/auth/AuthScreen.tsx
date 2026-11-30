@@ -1,10 +1,12 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, TextInput, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, TextInput, Image, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Rect, Path } from "react-native-svg";
 import { useAuth } from "../auth/AuthContext";
 import { GameButton } from "../components/ui/GameButton";
 import { colors, spacing, typography, radii } from "../theme";
+
+const loginCharacter = require("../../assets/images/login-character.png");
 
 type Mode = "login" | "register";
 
@@ -39,18 +41,7 @@ export function LoginScreen(): React.ReactNode {
           style={StyleSheet.absoluteFill}
         />
         <View style={styles.loggedIn}>
-          <View style={styles.pawns}>
-            {["#E53946", "#22A858", "#FFD21F", "#2BA3F5"].map((c, i) => (
-              <Svg key={i} width={30} height={38} viewBox="0 0 28 34">
-                <Path
-                  d="M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z"
-                  fill={c}
-                  stroke="#fff"
-                  strokeWidth={2}
-                />
-              </Svg>
-            ))}
-          </View>
+          <Image source={loginCharacter} style={styles.characterImage} />
           <Text style={styles.logo}>LUDOSOO</Text>
           <Text style={styles.welcome}>
             Welcome, {isGuest ? "Guest" : user.email ?? "Player"}
@@ -83,18 +74,7 @@ export function LoginScreen(): React.ReactNode {
       />
       <View style={styles.content}>
         <View style={styles.logoWrap}>
-          <View style={styles.pawns}>
-            {["#E53946", "#22A858", "#FFD21F", "#2BA3F5"].map((c, i) => (
-              <Svg key={i} width={30} height={38} viewBox="0 0 28 34">
-                <Path
-                  d="M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z"
-                  fill={c}
-                  stroke="#fff"
-                  strokeWidth={2}
-                />
-              </Svg>
-            ))}
-          </View>
+          <Image source={loginCharacter} style={styles.characterImage} />
           <Text style={styles.logo}>LUDOSOO</Text>
         </View>
 
@@ -233,11 +213,10 @@ const styles = StyleSheet.create({
     padding: spacing[5],
   },
   logoWrap: { alignItems: "center", marginBottom: spacing[6] },
-  pawns: {
-    flexDirection: "row",
-    gap: 8,
-    height: 38,
-    justifyContent: "center",
+  characterImage: {
+    width: 120,
+    height: 120,
+    marginBottom: spacing[2],
   },
   logo: {
     fontFamily: "LilitaOne_400Regular",
