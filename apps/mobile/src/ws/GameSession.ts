@@ -31,22 +31,26 @@ export const GameSession = {
     errorListener = onError;
     WsClient.onMessage((raw) => {
       try {
-        const msg = JSON.parse(raw);
-        if (!msg || typeof msg !== "object") return;
-        switch (msg.type) {
+        const envelope = JSON.parse(raw);
+        if (!envelope || typeof envelope !== "object") return;
+        // Server sends { v, msgId, ts, payload }; message `type` is inside `payload`.
+        const p = (envelope.payload ?? envelope) as Record<string, unknown>;
+        switch (p.type) {
           case "server.welcome":
-            currentUid = (msg as { uid?: string }).uid ?? null;
+            currentUid = (p as { uid?: string }).uid ?? null;
             break;
-          case "room.state":
-            currentRoomState = msg.state as Record<string, unknown>;
-            stateListener?.(msg.state as Record<string, unknown>);
+          case "room.state": {
+            const st = p.state as Record<string, unknown>;
+            currentRoomState = st;
+            stateListener?.(st);
             break;
+          }
           case "room.created":
             // Server sends room.state after room.created; nothing to render yet.
             break;
           case "room.joined":
           case "server.reconnect": {
-            const st = msg.state as Record<string, unknown> | undefined;
+            const st = p.state as Record<string, unknown> | undefined;
             if (st) {
               currentRoomState = st;
               stateListener?.(st);
@@ -57,30 +61,30 @@ export const GameSession = {
             currentRoomState = null;
             break;
           case "action.result":
-            if (!(msg as { ok?: boolean }).ok) {
+            if (!(p as { ok?: boolean }).ok) {
               errorListener?.(
-                (msg as { error?: { code?: string; message?: string } }).error
+                (p as { error?: { code?: string; message?: string } }).error
                   ?.code ?? "unknown_error",
-                (msg as { error?: { code?: string; message?: string } }).error
+                (p as { error?: { code?: string; message?: string } }).error
                   ?.message ?? "action failed",
               );
-            } else if ((msg as { state?: unknown }).state) {
-              currentRoomState = (msg as { state?: Record<string, unknown> })
+            } else if ((p as { state?: unknown }).state) {
+              currentRoomState = (p as { state?: Record<string, unknown> })
                 .state!;
               stateListener?.(
-                (msg as { state?: Record<string, unknown> }).state!,
+                (p as { state?: Record<string, unknown> }).state!,
               );
             }
             break;
           case "match.event":
-            eventListener?.(msg.event as Record<string, unknown>);
+            eventListener?.(p.event as Record<string, unknown>);
             break;
           case "server.error":
             errorListener?.(
-              (msg as { code?: string }).code ?? "",
-              (msg as { message?: string }).message ?? "",
+              (p as { code?: string }).code ?? "",
+              (p as { message?: string }).message ?? "",
             );
-            if ((msg as { fatal?: boolean }).fatal) WsClient.disconnect();
+            if ((p as { fatal?: boolean }).fatal) WsClient.disconnect();
             break;
         }
       } catch {
