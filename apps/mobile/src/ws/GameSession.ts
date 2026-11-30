@@ -20,6 +20,9 @@ let currentUid: string | null = null;
 let currentRoomId: string | null = null;
 let currentRoomState: Record<string, unknown> | null = null;
 let wireRegistered = false;
+// Auth readiness: resolves when server.welcome is received after a client.hello.
+let authResolve: ((uid: string) => void) | null = null;
+let authPromise: Promise<string> = new Promise<string>(() => {});
 
 export const GameSession = {
   init: (
@@ -30,6 +33,8 @@ export const GameSession = {
     stateListener = onState;
     eventListener = onEvent;
     errorListener = onError;
+    // Replay last known state so newly-mounted screens render immediately.
+    if (currentRoomState) onState(currentRoomState);
     if (!wireRegistered) {
       wireRegistered = true;
       WsClient.onMessage((raw) => {
@@ -41,6 +46,7 @@ export const GameSession = {
           switch (p.type) {
             case "server.welcome":
               currentUid = (p as { uid?: string }).uid ?? null;
+              if (currentUid && authResolve) authResolve(currentUid);
               break;
             case "room.state": {
               const st = p.state as Record<string, unknown>;
@@ -103,7 +109,26 @@ export const GameSession = {
   },
 
   connect: async (url: string): Promise<void> => {
+    // Reset auth readiness for this connection.
+    authPromise = new Promise<string>((resolve) => {
+      authResolve = resolve;
+    });
     await WsClient.connect(url);
+  },
+
+  waitForAuth: (timeoutMs: number = 8000): Promise<string> => {
+    return new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("auth_timeout")),
+        timeoutMs,
+      );
+      authPromise
+        .then((uid) => {
+          clearTimeout(timer);
+          resolve(uid);
+        })
+        .catch(reject);
+    });
   },
 
   authenticate: async (idToken: string): Promise<void> => {

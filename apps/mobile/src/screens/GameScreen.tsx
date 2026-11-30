@@ -10,6 +10,8 @@ import { View, Text, Button, StyleSheet, TouchableOpacity } from "react-native";
 import { useAuth } from "../auth/AuthContext";
 import { GameSession } from "../ws/GameSession";
 import { getRuleset, type Ruleset } from "@ludo/game-engine";
+import { LudoBoard } from "../components/LudoBoard";
+import { DevPanel } from "../components/DevPanel";
 
 type Token = { id: number; progress: number };
 
@@ -167,9 +169,24 @@ export function GameScreen({
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Ludosoo</Text>
+        <DevPanel
+          uid={GameSession.getUid()}
+          fcmToken={null}
+          wsConnected={GameSession.isConnected()}
+        />
         <View style={styles.headerButtons}>
+          <Button title="Back" onPress={() => onLeave?.()} />
           <Button
             title="Leave Room"
+            onPress={() =>
+              void wrap(async () => {
+                await GameSession.leaveRoom();
+                onLeave?.();
+              })
+            }
+          />
+          <Button
+            title="Close Game"
             onPress={() =>
               void wrap(async () => {
                 await GameSession.leaveRoom();
@@ -182,12 +199,9 @@ export function GameScreen({
       </View>
 
       <View style={styles.statusBar}>
-        <Text style={styles.muted}>
-          {`Match: ${matchState.status} | ${ruleset.rulesetId} | ${matchState.playerCount}p | Seq: ${matchState.matchSequence}`}
-        </Text>
         {status ? <Text style={styles.error}>{status}</Text> : null}
         <Text style={styles.muted}>
-          {`Turn: Seat ${matchState.turn.seat} (${currentPlayer?.id ?? "not occupied"}) — ${
+          {`Turn: Seat ${matchState.turn.seat} (${isOccupied(currentPlayer?.id) ? "Player" : "not occupied"}) - ${
             matchState.turn.phase === "ROLL" ? "Roll dice" : "Move token"
           }`}
         </Text>
@@ -200,7 +214,7 @@ export function GameScreen({
         {matchState.players.map((p) => (
           <View key={p.seat} style={styles.playerCard}>
             <Text style={styles.playerName}>
-              Seat {p.seat}: {isOccupied(p.id) ? p.id : "not occupied"}
+              {isOccupied(p.id) ? `Player ${p.seat + 1}` : "Waiting..."}
             </Text>
             {p.forfeited && <Text style={styles.forfeited}> (left)</Text>}
             <View style={styles.tokensRow}>
@@ -246,27 +260,13 @@ export function GameScreen({
       </View>
 
       <View style={styles.board}>
-        <Text style={styles.muted}>
-          Shared track (cells 0–{trackLength - 1}) • stars: {stars.join(", ")}
-        </Text>
-        <View style={styles.trackRow}>
-          {Array.from({ length: trackLength }).map((_, i) => (
-            <View
-              key={i}
-              style={[
-                styles.trackCell,
-                stars.includes(i) ? styles.trackStar : {},
-                matchState.players.some((p) =>
-                  p.tokens.some((t) => t.progress === i && !p.forfeited),
-                )
-                  ? styles.trackOccupied
-                  : {},
-              ]}
-            >
-              <Text style={styles.trackCellText}>{i % 10}</Text>
-            </View>
-          ))}
-        </View>
+        <LudoBoard
+          rulesetId={ruleset.rulesetId}
+          trackLength={trackLength}
+          totalDistance={ruleset.totalDistance}
+          players={matchState.players}
+          myUid={uid}
+        />
       </View>
     </View>
   );
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   finished: { position: "absolute", top: 2, left: 2, fontSize: 10 },
   controls: { gap: 10, marginBottom: 12 },
   moveControls: { gap: 8 },
-  board: { gap: 8 },
+  board: { alignItems: "center", justifyContent: "center", marginVertical: 8 },
   trackRow: { flexDirection: "row", flexWrap: "wrap", gap: 2 },
   trackCell: {
     width: 28,

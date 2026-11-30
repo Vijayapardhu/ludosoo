@@ -17,6 +17,11 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { GameSession } from "../ws/GameSession";
 import { GameScreen } from "./GameScreen";
+import { colors } from "../theme";
+import { GameButton } from "../components/ui/GameButton";
+import { Card } from "../components/ui/Card";
+import { Avatar } from "../components/ui/Avatar";
+import { DevPanel } from "../components/DevPanel";
 
 type RulesetOption = {
   readonly value: string;
@@ -39,7 +44,7 @@ export function HomeScreen(): React.JSX.Element {
   const [roomPlayers, setRoomPlayers] = useState<
     Array<{ seat: number; uid: string; forfeited: boolean }>
   >([]);
-  const [inRoom, setInRoom] = useState(false);
+  const [inRoom, setInRoom] = useState(GameSession.getRoomId() !== null);
   const [started, setStarted] = useState(false);
   const [selectedRuleset, setSelectedRuleset] = useState<string>("classic-v1");
   const [playerCount, setPlayerCount] = useState<number>(2);
@@ -49,11 +54,12 @@ export function HomeScreen(): React.JSX.Element {
   useEffect(() => {
     GameSession.init(
       (state) => {
-        // Update lobby player list from authoritative room state.
+        // Only treat as "in room" when the server actually assigned a room id.
+        // Replay of stale state must not auto-open the room screen.
+        if (!GameSession.getRoomId()) return;
         const players = GameSession.getRoomPlayers();
         setRoomPlayers(players);
         setInRoom(true);
-        // Reflect server-selected ruleset/playerCount in UI.
         const s = state as { rulesetId?: string; playerCount?: number };
         if (s.rulesetId) setSelectedRuleset(s.rulesetId);
         if (s.playerCount !== undefined) setPlayerCount(s.playerCount);
@@ -83,7 +89,14 @@ export function HomeScreen(): React.JSX.Element {
 
   const handleCreateRoom = () => {
     const count = playerCount ?? rulesetOpt?.playerCounts[0] ?? 2;
-    void wrap(async () => GameSession.createRoom(selectedRuleset, count));
+    void wrap(async () => {
+      try {
+        await GameSession.waitForAuth(8000);
+      } catch {
+        // fall through; server will reject if still unauthenticated
+      }
+      GameSession.createRoom(selectedRuleset, count);
+    });
   };
 
   return (
@@ -92,16 +105,17 @@ export function HomeScreen(): React.JSX.Element {
       <Text style={styles.subtitle}>
         {user
           ? isGuest
-            ? `Guest (${user.uid})`
-            : `Signed in: ${user.email ?? user.uid}`
+            ? "Guest"
+            : (user.email ?? "Player")
           : "Not signed in"}
       </Text>
-      <Text style={styles.muted}>
-        {`WS: ${GameSession.isConnected() ? "connected" : "disconnected"}`}
-      </Text>
-      <Text style={styles.muted}>{`UID: ${GameSession.getUid() ?? "—"}`}</Text>
-
       {status ? <Text style={styles.error}>{status}</Text> : null}
+
+      <DevPanel
+        uid={GameSession.getUid()}
+        fcmToken={null}
+        wsConnected={GameSession.isConnected()}
+      />
 
       {!inRoom ? (
         <>
@@ -173,9 +187,15 @@ export function HomeScreen(): React.JSX.Element {
           </Text>
           <View style={styles.lobby}>
             {roomPlayers.map((p) => (
-              <Text key={p.seat} style={styles.playerRow}>
-                {`Seat ${p.seat}: ${p.uid}${p.forfeited ? " (left)" : ""}`}
-              </Text>
+              <View key={p.seat} style={styles.playerCard}>
+                <Avatar index={p.seat} size={40} />
+                <Text style={styles.playerName}>
+                  {p.uid === "not occupied"
+                    ? "Waiting..."
+                    : `Player ${p.seat + 1}`}
+                </Text>
+                {p.forfeited && <Text style={styles.forfeited}>(left)</Text>}
+              </View>
             ))}
           </View>
           <Button title="Start Game" onPress={() => setStarted(true)} />
@@ -243,4 +263,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#eee",
   },
+  playerCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 8,
+    backgroundColor: "#1E2740",
+    borderRadius: 8,
+  },
+  playerName: { color: "#fff", fontSize: 14, fontWeight: "600" },
+  forfeited: { color: "#999", fontSize: 12 },
 });

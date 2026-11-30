@@ -107,12 +107,13 @@ export function AuthProvider({
       await GameSession.connect(wsUrl);
       // Use passed user, fall back to currentUser.
       const current = u ?? auth.currentUser;
-      const token = await getIdToken(current);
+      const token = await getIdToken(current, true);
       if (!token) {
         console.warn("WS auth: no Firebase ID token");
         return;
       }
       GameSession.authenticate(token);
+      await GameSession.waitForAuth(8000);
       wsConnected = true;
     } catch (err) {
       wsConnected = false;
