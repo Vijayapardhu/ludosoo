@@ -5,7 +5,7 @@ import { Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
 import { ScreenBackground } from "./src/components/ScreenBackground";
 import { Loader } from "./src/components/ui/Loader";
-import { AuthScreen } from "./src/auth/AuthScreen";
+import { LoginScreen } from "./src/auth/AuthScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { GameScreen } from "./src/screens/GameScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
@@ -26,7 +26,7 @@ function AppInner() {
     return <OnboardingScreen onComplete={() => setShowOnboarding(false)} />;
   }
 
-  if (!user) return <AuthScreen />;
+  if (!user) return <LoginScreen />;
   if (showGame) return <GameScreen onLeave={() => setShowGame(false)} />;
   if (showProfile)
     return <ProfileScreen onBack={() => setShowProfile(false)} />;
