@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  ScrollView,
   KeyboardAvoidingView,
   Platform,
   Image,
@@ -87,17 +86,8 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{
-            flexGrow: 1,
-            width: artW,
-            alignSelf: "center",
-          }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={{ paddingTop: S(110), alignItems: "center" }}>
+        <View style={{ alignItems: "center" }}>
+          <View style={{ paddingTop: S(60), alignItems: "center" }}>
             <View
               style={{
                 flexDirection: "row",
@@ -140,15 +130,15 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
           <Image
             source={require("../../assets/login-character.png")}
             style={{
-              width: S(200),
-              height: S(200),
-              marginTop: S(24),
+              width: S(300),
+              height: S(300),
+              marginTop: S(20),
               alignSelf: "center",
               resizeMode: "contain",
             }}
           />
 
-          <View style={{ marginTop: S(193), paddingHorizontal: S(24) }}>
+          <View style={{ marginTop: S(40), width: artW, alignSelf: "center" }}>
             {/* Continue with Google */}
             <TouchableOpacity
               activeOpacity={0.9}
@@ -163,6 +153,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
                 alignItems: "center",
                 justifyContent: "center",
                 gap: S(8),
+                paddingHorizontal: S(20),
                 shadowColor: "#8C97B5",
                 shadowOffset: { width: 0, height: S(4) },
                 shadowOpacity: 1,
@@ -219,6 +210,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
                   borderColor: "#7FA4F5",
                   alignItems: "center",
                   justifyContent: "center",
+                  paddingHorizontal: S(20),
                   shadowColor: "#0B2670",
                   shadowOffset: { width: 0, height: S(4) },
                   shadowOpacity: 1,
@@ -282,6 +274,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
                   borderColor: "#7FA4F5",
                   alignItems: "center",
                   justifyContent: "center",
+                  paddingHorizontal: S(20),
                   shadowColor: "#0B2670",
                   shadowOffset: { width: 0, height: S(4) },
                   shadowOpacity: 1,
@@ -304,12 +297,11 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
             </TouchableOpacity>
           </View>
 
-          <View style={{ flex: 1, minHeight: S(24) }} />
-
           <Text
             style={{
               marginHorizontal: S(32),
-              marginBottom: S(34),
+              marginTop: S(20),
+              marginBottom: S(16),
               textAlign: "center",
               fontFamily: "Nunito_700Bold",
               fontSize: S(12),
@@ -324,7 +316,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
             </Text>
             .
           </Text>
-        </ScrollView>
+        </View>
       </KeyboardAvoidingView>
     </GameBackground>
   );
