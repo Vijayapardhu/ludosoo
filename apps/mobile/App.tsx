@@ -160,7 +160,14 @@ function AppInner() {
 
   return (
     <HomeScreen
-      onPlay={() => setShowCreateRoom(true)}
+      onCreateRoom={(rulesetId, playerCount) => {
+          GameSession.createRoom(rulesetId, playerCount);
+          setShowLobby(true);
+        }}
+        onJoinRoom={(roomId) => {
+          GameSession.joinRoom(roomId);
+          setShowLobby(true);
+        }}
       onProfile={() => setShowProfile(true)}
       onSettings={() => setShowSettings(true)}
       onFriends={() => setShowFriends(true)}
