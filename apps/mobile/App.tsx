@@ -1,5 +1,6 @@
 import "@react-native-firebase/app";
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { BackHandler, Alert, Platform } from "react-native";
 import { useFonts, LilitaOne_400Regular } from "@expo-google-fonts/lilita-one";
 import { Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
@@ -51,6 +52,81 @@ function AppInner() {
   const [showTeamUp, setShowTeamUp] = useState(false);
   const [showComputer, setShowComputer] = useState(false);
   const [showPassNPlay, setShowPassNPlay] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const backHandlerRef = useRef<(() => boolean) | null>(null);
+
+  const isHomeScreen =
+    !initializing &&
+    !showOnboarding &&
+    !showEmailAuth &&
+    !!user &&
+    user.displayName &&
+    setupDone &&
+    !showResult &&
+    !showSettings &&
+    !showFriends &&
+    !showTeamUp &&
+    !showComputer &&
+    !showPassNPlay &&
+    !showGame &&
+    !showProfile &&
+    !showCreateRoom &&
+    !showJoinRoom &&
+    !showLobby;
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return undefined;
+    const onBack = () => {
+      if (showExitConfirm) {
+        return true;
+      }
+      if (isHomeScreen) {
+        setShowExitConfirm(true);
+        return true;
+      }
+      // Go back to home from any other screen
+      setShowCreateRoom(false);
+      setShowJoinRoom(false);
+      setShowLobby(false);
+      setShowSettings(false);
+      setShowFriends(false);
+      setShowTeamUp(false);
+      setShowComputer(false);
+      setShowPassNPlay(false);
+      setShowGame(false);
+      setShowProfile(false);
+      setShowResult(false);
+      return true;
+    };
+    backHandlerRef.current = onBack;
+    (BackHandler as any).addEventListener("hardwareBackPress", onBack);
+    return () => {
+      if (backHandlerRef.current) {
+        (BackHandler as any).removeEventListener(
+          "hardwareBackPress",
+          backHandlerRef.current,
+        );
+        backHandlerRef.current = null;
+      }
+    };
+  }, [showExitConfirm, isHomeScreen]);
+
+  if (showExitConfirm) {
+    Alert.alert(
+      "Exit LudoSoo",
+      "Do you want to close the app?",
+      [
+        {
+          text: "Cancel",
+          onPress: () => setShowExitConfirm(false),
+          style: "cancel",
+        },
+        { text: "Yes", onPress: () => BackHandler.exitApp() },
+      ],
+      { cancelable: false },
+    );
+    return null;
+  }
 
   if (initializing) {
     return <SplashScreen />;
@@ -161,13 +237,13 @@ function AppInner() {
   return (
     <HomeScreen
       onCreateRoom={(rulesetId, playerCount) => {
-          GameSession.createRoom(rulesetId, playerCount);
-          setShowLobby(true);
-        }}
-        onJoinRoom={(roomId) => {
-          GameSession.joinRoom(roomId);
-          setShowLobby(true);
-        }}
+        GameSession.createRoom(rulesetId, playerCount);
+        setShowLobby(true);
+      }}
+      onJoinRoom={(roomId) => {
+        GameSession.joinRoom(roomId);
+        setShowLobby(true);
+      }}
       onProfile={() => setShowProfile(true)}
       onSettings={() => setShowSettings(true)}
       onFriends={() => setShowFriends(true)}
