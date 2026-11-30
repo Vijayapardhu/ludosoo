@@ -2,20 +2,20 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
+  StyleSheet,
+  Platform,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Circle, Rect, Path, Defs, Pattern } from "react-native-svg";
 import { useAuth } from "../auth/AuthContext";
 import { GameSession } from "../ws/GameSession";
-
-import { ScreenBackground } from "../components/ScreenBackground";
 import { GameButton } from "../components/ui/GameButton";
 import { GameTile } from "../components/ui/GameTile";
 import { Toast } from "../components/ui/Toast";
 import { Avatar } from "../components/ui/Avatar";
 import { DevPanel } from "../components/DevPanel";
 import { colors, spacing, radii, typography } from "../theme";
-import Svg, { Path, Circle, Rect } from "react-native-svg";
 
 type Mode = {
   key: string;
@@ -26,6 +26,7 @@ type Mode = {
   badge?: string;
   wide?: boolean;
 };
+
 const MODES: Mode[] = [
   {
     key: "online",
@@ -170,9 +171,12 @@ export function HomeScreen({
 }: {
   onPlay?: () => void;
   onProfile?: () => void;
-}): React.JSX.Element {
+}): React.ReactNode {
   const { user, isGuest } = useAuth();
-  const [toast, setToast] = useState<{ message: string; kind: "info" | "success" | "error" | "warn" } | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    kind: "info" | "success" | "error" | "warn";
+  } | null>(null);
 
   const showToast = (message: string, kind: "info" | "success" | "error" | "warn" = "info") => {
     setToast({ message, kind });
@@ -183,7 +187,10 @@ export function HomeScreen({
     if (key === "friends") {
       onPlay?.();
     } else {
-      showToast(`${key === "passnplay" ? "PASS N PLAY" : key.toUpperCase()} coming soon`, "info");
+      showToast(
+        key === "passnplay" ? "PASS N PLAY coming soon" : key.toUpperCase() + " coming soon",
+        "info",
+      );
     }
   };
 
@@ -192,7 +199,30 @@ export function HomeScreen({
   };
 
   return (
-    <ScreenBackground>
+    <View style={styles.root}>
+      <LinearGradient
+        colors={["#2A62D6", "#123C9C", "#0A2159"]}
+        start={{ x: 0.25, y: 0.05 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <Pattern
+            id="checker"
+            x="0"
+            y="0"
+            width="72"
+            height="72"
+            patternUnits="userSpaceOnUse"
+          >
+            <Rect x="0" y="0" width="36" height="36" fill="rgba(255,255,255,0.03)" />
+            <Rect x="36" y="36" width="36" height="36" fill="rgba(255,255,255,0.03)" />
+          </Pattern>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#checker)" />
+      </Svg>
+
       {toast && (
         <Toast
           message={toast.message}
@@ -201,176 +231,168 @@ export function HomeScreen({
           onHide={() => setToast(null)}
         />
       )}
-      <View style={styles.root}>
-        {/* Top bar */}
-        <View style={styles.topBar}>
-          <View style={styles.avatarWrap}>
-            <Avatar index={0} size={52} />
-          </View>
-          <View style={styles.levelWrap}>
-            <Text style={styles.levelText}>Level 1</Text>
-            <View style={styles.xpBar}>
-              <View style={styles.xpFill} />
-            </View>
-          </View>
-          <TouchableOpacity style={styles.iconBtn} onPress={onNotificationsPress}>
-            <Svg
-              width={22}
-              height={22}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#fff"
-              strokeWidth={2}
-            >
-              <Rect x="3" y="5" width="18" height="14" rx="2" />
-              <Path d="M3 7l9 7 9-7" />
-            </Svg>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => {}}>
-            <Svg
-              width={22}
-              height={22}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#fff"
-              strokeWidth={2}
-            >
-              <Circle cx="12" cy="12" r="3" />
-              <Path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
-            </Svg>
-          </TouchableOpacity>
-        </View>
 
-        {/* Logo */}
-        <View style={styles.logoWrap}>
-          <View style={styles.pawns}>
-            {["#E53946", "#22A858", "#FFD21F", "#2BA3F5"].map((c, i) => (
-              <Svg key={i} width={30} height={38} viewBox="0 0 28 34">
-                <Path
-                  d="M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z"
-                  fill={c}
-                  stroke="#fff"
-                  strokeWidth={2}
-                />
-              </Svg>
-            ))}
-          </View>
-          <Text style={styles.logo}>LUDOSOO</Text>
-          <Text style={styles.tagline}>Fair dice. Real strategy.</Text>
+      {/* Top bar */}
+      <View style={styles.topBar}>
+        <View style={styles.avatarWrap}>
+          <Avatar index={0} size={52} />
         </View>
+        <View style={styles.levelWrap}>
+          <Text style={styles.levelText}>Level 1</Text>
+          <View style={styles.xpBar}>
+            <View style={styles.xpFill} />
+          </View>
+        </View>
+        <TouchableOpacity style={styles.iconBtn} onPress={onNotificationsPress}>
+          <Svg
+            width={22}
+            height={22}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#fff"
+            strokeWidth={2}
+          >
+            <Rect x="3" y="5" width="18" height="14" rx="2" />
+            <Path d="M3 7l9 7 9-7" />
+          </Svg>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.iconBtn} onPress={() => {}}>
+          <Svg
+            width={22}
+            height={22}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#fff"
+            strokeWidth={2}
+          >
+            <Circle cx="12" cy="12" r="3" />
+            <Path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
+          </Svg>
+        </TouchableOpacity>
+      </View>
 
-        {/* Tiles — narrow tiles in 2-col grid, wide tiles span full width below */}
-        <View style={styles.tilesGrid}>
-          {MODES.filter((m) => !m.wide).map((m) => (
-            <GameTile
-              key={m.key}
-              label={m.label}
-              icon={<Icon name={m.icon} />}
-              locked={m.locked}
-              badge={m.badge}
-              onPress={() => onTilePress(m.key)}
-            />
+      {/* Logo */}
+      <View style={styles.logoWrap}>
+        <View style={styles.pawns}>
+          {["#E53946", "#22A858", "#FFD21F", "#2BA3F5"].map((c, i) => (
+            <Svg key={i} width={30} height={38} viewBox="0 0 28 34">
+              <Path
+                d="M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z"
+                fill={c}
+                stroke="#fff"
+                strokeWidth={2}
+              />
+            </Svg>
           ))}
         </View>
-        {MODES.filter((m) => m.wide).map((m) => (
+        <Text style={styles.logo}>LUDOSOO</Text>
+        <Text style={styles.tagline}>Fair dice. Real strategy.</Text>
+      </View>
+
+      {/* Tiles */}
+      <View style={styles.tilesGrid}>
+        {MODES.filter((m) => !m.wide).map((m) => (
           <GameTile
             key={m.key}
             label={m.label}
             icon={<Icon name={m.icon} />}
             locked={m.locked}
             badge={m.badge}
-            wide
             onPress={() => onTilePress(m.key)}
           />
         ))}
-
-        {/* Fairness banner */}
-        <View style={styles.fairnessBanner}>
-          <Svg
-            width={30}
-            height={30}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke={colors.gold}
-            strokeWidth={2}
-          >
-            <Path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" />
-            <Path d="M8.5 12l2.5 2.5L16 9.5" />
-          </Svg>
-          <Text style={styles.fairnessText}>
-            Every roll is verifiable. Check the fairness report after each
-            match.
-          </Text>
-        </View>
-
-        <DevPanel
-          uid={GameSession.getUid()}
-          fcmToken={null}
-          wsConnected={GameSession.isConnected()}
-        />
-
-        {/* Bottom tab bar */}
-        <View style={styles.tabBar}>
-          {[
-            { label: "Home", active: true, icon: "home" },
-            { label: "Friends", active: false, icon: "friends" },
-            { label: "Profile", active: false, icon: "profile" },
-          ].map((t) => (
-            <TouchableOpacity
-              key={t.label}
-              style={styles.tabItem}
-              onPress={
-                t.label === "Profile"
-                  ? onProfile
-                  : t.label === "Friends"
-                    ? () => showToast("Friends coming soon", "info")
-                    : undefined
-              }
-            >
-              <Svg
-                width={28}
-                height={28}
-                viewBox="0 0 24 24"
-                fill={t.active ? colors.gold : "none"}
-                stroke={t.active ? "none" : colors.text.muted}
-                strokeWidth={2.5}
-              >
-                {t.icon === "home" && t.active && (
-                  <Path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
-                )}
-                {t.icon === "home" && !t.active && (
-                  <Path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
-                )}
-                {t.icon === "friends" && (
-                  <g>
-                    <Circle cx="8" cy="8" r="3" />
-                    <Circle cx="16" cy="8" r="3" />
-                  </g>
-                )}
-                {t.icon === "profile" && (
-                  <Circle cx="12" cy="8" r="4" />
-                )}
-              </Svg>
-              <Text
-                style={[styles.tabLabel, t.active && styles.tabLabelActive]}
-              >
-                {t.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
       </View>
-    </ScreenBackground>
+      {MODES.filter((m) => m.wide).map((m) => (
+        <GameTile
+          key={m.key}
+          label={m.label}
+          icon={<Icon name={m.icon} />}
+          locked={m.locked}
+          badge={m.badge}
+          wide
+          onPress={() => onTilePress(m.key)}
+        />
+      ))}
+
+      {/* Fairness banner */}
+      <View style={styles.fairnessBanner}>
+        <Svg
+          width={30}
+          height={30}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={colors.gold}
+          strokeWidth={2}
+        >
+          <Path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" />
+          <Path d="M8.5 12l2.5 2.5L16 9.5" />
+        </Svg>
+        <Text style={styles.fairnessText}>
+          Every roll is verifiable. Check the fairness report after each match.
+        </Text>
+      </View>
+
+      <DevPanel
+        uid={GameSession.getUid()}
+        fcmToken={null}
+        wsConnected={GameSession.isConnected()}
+      />
+
+      {/* Bottom tab bar */}
+      <View style={styles.tabBar}>
+        {[
+          { label: "Home", active: true, icon: "home" },
+          { label: "Friends", active: false, icon: "friends" },
+          { label: "Profile", active: false, icon: "profile" },
+        ].map((t) => (
+          <TouchableOpacity
+            key={t.label}
+            style={styles.tabItem}
+            onPress={
+              t.label === "Profile"
+                ? onProfile
+                : t.label === "Friends"
+                  ? () => showToast("Friends coming soon", "info")
+                  : undefined
+            }
+          >
+            <Svg
+              width={28}
+              height={28}
+              viewBox="0 0 24 24"
+              fill={t.active ? colors.gold : "none"}
+              stroke={t.active ? "none" : colors.text.muted}
+              strokeWidth={2.5}
+            >
+              {t.icon === "home" && (
+                <Path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+              )}
+              {t.icon === "friends" && (
+                <g>
+                  <Circle cx="8" cy="8" r="3" />
+                  <Circle cx="16" cy="8" r="3" />
+                </g>
+              )}
+              {t.icon === "profile" && <Circle cx="12" cy="8" r="4" />}
+            </Svg>
+            <Text style={[styles.tabLabel, t.active && styles.tabLabelActive]}>
+              {t.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, padding: 16, paddingBottom: 90 },
+  root: { flex: 1 },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     marginTop: 18,
+    paddingHorizontal: spacing[4],
   },
   avatarWrap: {
     width: 52,
@@ -416,8 +438,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  logoWrap: { alignItems: "center", marginTop: 12 },
-  pawns: { flexDirection: "row", gap: 8, height: 38, justifyContent: "center" },
+  logoWrap: { alignItems: "center", marginTop: spacing[5] },
+  pawns: {
+    flexDirection: "row",
+    gap: 8,
+    height: 38,
+    justifyContent: "center",
+  },
   logo: {
     fontFamily: "LilitaOne_400Regular",
     fontSize: 56,
@@ -439,19 +466,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    marginTop: 24,
+    marginTop: spacing[6],
+    paddingHorizontal: spacing[4],
   },
   fairnessBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginTop: 18,
+    marginTop: spacing[5],
     height: 64,
     borderRadius: 14,
     backgroundColor: colors.blueDeeper,
     borderWidth: 2,
     borderColor: "#4F7BE0",
     paddingHorizontal: 14,
+    marginHorizontal: spacing[4],
   },
   fairnessText: {
     flex: 1,
@@ -471,6 +500,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 3,
     borderTopColor: colors.gold,
     flexDirection: "row",
+    paddingBottom: Platform.OS === "android" ? 24 : 8,
   },
   tabItem: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3 },
   tabLabel: {
