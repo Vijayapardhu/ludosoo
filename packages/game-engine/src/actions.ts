@@ -179,7 +179,7 @@ export function applyRoll(
     );
 
   const ruleset = rulesetFor(state);
-  const isSix = roll === ruleset.entryRoll; // entryRoll=6; extra turn trigger = rolled 6 per classic-v1
+  const isSix = roll === ruleset.entryRoll; // entryRoll=6; six bonus is ruleset-configured
   const consecutive = isSix ? state.turn.consecutiveSixes + 1 : 0; // consecutive sixes; non-six breaks streak
   const seq = state.matchSequence + 1;
 
@@ -255,6 +255,7 @@ export function applyMove(
 
   // Sprint 1.3: capture + safe squares. Landing on shared non-safe square occupied by opponent(s) -> capture to base.
   const landing = landingSquare(state, action.seat, newProgress);
+  let capturedAny = false;
   if (
     landing !== null &&
     !safeSquares(ruleset, state.playerCount).includes(landing)
@@ -264,11 +265,11 @@ export function applyMove(
         ? p
         : {
             ...p,
-            tokens: p.tokens.map((t) =>
-              tokenTrackSquare(state, p, t.progress) === landing
-                ? { ...t, progress: BASE_PROGRESS }
-                : t,
-            ),
+            tokens: p.tokens.map((t) => {
+              if (tokenTrackSquare(state, p, t.progress) !== landing) return t;
+              capturedAny = true;
+              return { ...t, progress: BASE_PROGRESS };
+            }),
           },
     );
   }
@@ -287,7 +288,11 @@ export function applyMove(
   const completed = isMatchComplete(finishedState);
   const base = finalizeMatch(finishedState);
 
-  if (rolledSix && ruleset.extraTurn.onSix && !completed) {
+  if (
+    !completed &&
+    ((rolledSix && ruleset.extraTurn.onSix) ||
+      (capturedAny && ruleset.extraTurn.onCapture))
+  ) {
     // extra turn: same seat, back to ROLL, consecutive count preserved within this turn
     return {
       ok: true,

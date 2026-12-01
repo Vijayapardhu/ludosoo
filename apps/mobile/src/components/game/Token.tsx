@@ -1,333 +1,349 @@
-import React, { useEffect } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+// src/components/game/Token.tsx
+// Pin-style Ludo token (see DESIGN.md 5.9a). Needs: react-native-svg, react-native-reanimated.
+import React, { memo, useEffect, useId } from "react";
+import { Pressable, StyleSheet, View, ViewStyle } from "react-native";
+import Svg, {
+  Circle,
+  Defs,
+  Ellipse,
+  G,
+  LinearGradient,
+  Path,
+  RadialGradient,
+  Rect,
+  Stop,
+  Text as SvgText,
+} from "react-native-svg";
 import Animated, {
   Easing,
   cancelAnimation,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withSequence,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
 
-export type TokenProps = {
-  /** board cell size in px */
-  cell: number;
-  color: string;
-  darkColor: string;
-  x: number;
-  y: number;
-  legal?: boolean;
-  selected?: boolean;
-  dimmed?: boolean;
-  raised?: boolean;
-  stackIndex?: number;
-  stackCount?: number;
-  onPress?: () => void;
-  testID?: string;
-  /** per-step travel time in ms; larger for capture flights */
-  stepDuration?: number;
+export type SeatColor =
+  "red" | "green" | "yellow" | "blue" | "purple" | "orange";
+export type TokenState =
+  "idle" | "movable" | "selected" | "captured" | "finished";
+
+export const SEAT_HEX: Record<SeatColor, string> = {
+  red: "#E53946",
+  green: "#22A858",
+  yellow: "#FFD21F",
+  blue: "#2BA3F5",
+  purple: "#9B5DE5",
+  orange: "#FF8A1F",
 };
 
-function shade(hex: string, amount: number): string {
-  const clean = hex.replace("#", "");
-  const full =
-    clean.length === 3
-      ? clean
-          .split("")
-          .map((ch) => ch + ch)
-          .join("")
-      : clean;
-  const num = parseInt(full, 16);
-  const r = Math.min(255, Math.max(0, ((num >> 16) & 0xff) + amount));
-  const g = Math.min(255, Math.max(0, ((num >> 8) & 0xff) + amount));
-  const b = Math.min(255, Math.max(0, (num & 0xff) + amount));
-  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
-}
+const mix = (a: string, b: string, f: number): string => {
+  const p = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
+  const ch = (i: number) =>
+    Math.round(p(a, i) + (p(b, i) - p(a, i)) * f)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${ch(1)}${ch(3)}${ch(5)}`;
+};
+const lighten = (c: string, f: number) => mix(c, "#ffffff", f);
+const darken = (c: string, f: number) => mix(c, "#000000", f);
 
-/**
- * Glossy 3D token art drawn with plain views (no SVG): dark ground shadow,
- * metallic rim, gradient dome and specular highlights.
- */
-export const TokenArt = React.memo(function TokenArt({
-  color,
-  darkColor,
+/** Size of the token box for a board cell of `cell` px. The base ring centre is at (baseX, baseY) inside it. */
+export const tokenBox = (cell: number) => ({
+  width: 1.4 * cell,
+  height: 1.85 * cell,
+  baseX: 0.7 * cell,
+  baseY: 1.55 * cell,
+});
+
+/** Absolute style that puts the token's base ring centre on (cx, cy). */
+export const tokenPlacement = (
+  cx: number,
+  cy: number,
+  cell: number,
+): ViewStyle => {
+  const b = tokenBox(cell);
+  return { position: "absolute", left: cx - b.baseX, top: cy - b.baseY };
+};
+
+/** Empty slot ring drawn under a yard slot (a token that left leaves this ring). */
+export const SlotRing = memo(function SlotRing({
+  cx,
+  cy,
+  cell,
 }: {
-  color: string;
-  darkColor: string;
+  cx: number;
+  cy: number;
+  cell: number;
 }) {
   return (
-    <View style={styles.art}>
-      {/* ground shadow */}
-      <View style={styles.groundShadow} />
-      <LinearGradient
-        colors={["rgba(0,0,0,0.34)", "rgba(0,0,0,0.12)", "rgba(0,0,0,0.00)"]}
-        start={{ x: 0.5, y: 1 }}
-        end={{ x: 0.5, y: 0 }}
-        style={styles.shadowFade}
-      />
-      {/* metallic rim */}
-      <LinearGradient
-        colors={["#FFFFFF", "#C9D4E6", "#7C8AA3", "#EAF0FA"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.rim}
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: cx - 0.6 * cell,
+        top: cy - 0.26 * cell,
+      }}
+    >
+      <Svg
+        width={1.2 * cell}
+        height={0.52 * cell}
+        viewBox="-0.6 -0.26 1.2 0.52"
       >
-        {/* dome body */}
-        <LinearGradient
-          colors={[shade(color, 74), color, shade(color, -34), darkColor]}
-          locations={[0, 0.42, 0.78, 1]}
-          start={{ x: 0.24, y: 0.12 }}
-          end={{ x: 0.78, y: 0.95 }}
-          style={styles.body}
-        >
-          {/* lower shading so the dome reads as a sphere */}
-          <LinearGradient
-            colors={[
-              "rgba(255,255,255,0.10)",
-              "rgba(0,0,0,0.00)",
-              "rgba(0,0,0,0.30)",
-            ]}
-            locations={[0, 0.5, 1]}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
-          {/* specular highlight */}
-          <View style={styles.specularLarge} />
-          <View style={styles.specularSmall} />
-          {/* inner ring */}
-          <View style={styles.innerRing} />
-        </LinearGradient>
-      </LinearGradient>
+        <Ellipse
+          rx={0.55}
+          ry={0.22}
+          fill="#FFFFFF"
+          stroke="#D8DEEA"
+          strokeWidth={0.05}
+        />
+      </Svg>
     </View>
   );
 });
 
+function Glyph({ color, fill }: { color: SeatColor; fill: string }) {
+  switch (color) {
+    case "red":
+      return <Circle r={0.085} fill={fill} />;
+    case "green":
+      return <Path d="M0 -0.1 L0.1 0.07 H-0.1 Z" fill={fill} />;
+    case "yellow":
+      return (
+        <Rect x={-0.08} y={-0.08} width={0.16} height={0.16} fill={fill} />
+      );
+    case "blue":
+      return <Path d="M0 -0.11 L0.09 0 L0 0.11 L-0.09 0 Z" fill={fill} />;
+    case "purple":
+      return (
+        <Path
+          d="M0 -0.11 L0.03 -0.03 L0.11 -0.03 L0.05 0.02 L0.07 0.1 L0 0.05 L-0.07 0.1 L-0.05 0.02 L-0.11 -0.03 L-0.03 -0.03 Z"
+          fill={fill}
+        />
+      );
+    default:
+      return (
+        <Path
+          d="M-0.05 -0.09 H0.05 L0.11 0 L0.05 0.09 H-0.05 L-0.11 0 Z"
+          fill={fill}
+        />
+      );
+  }
+}
+
+type Props = {
+  color: SeatColor;
+  cell: number; // board cell size in px
+  state?: TokenState;
+  count?: number; // stack size (badge shows when > 2)
+  onPress?: () => void;
+  disabled?: boolean;
+  /** Yard slots keep the coloured base; tokens out on the board drop it. */
+  showBase?: boolean;
+};
+
+const VIEWBOX = "-0.7 -1.55 1.4 1.85";
+const PIN =
+  "M0 -0.02 C-0.1 -0.3 -0.4 -0.52 -0.4 -0.86 A0.4 0.4 0 0 1 0.4 -0.86 C0.4 -0.52 0.1 -0.3 0 -0.02 Z";
+
 function TokenImpl({
-  cell,
   color,
-  darkColor,
-  x,
-  y,
-  legal,
-  selected,
-  dimmed,
-  raised,
-  stackIndex = 0,
-  stackCount = 1,
+  cell,
+  state = "idle",
+  count = 0,
   onPress,
-  testID,
-  stepDuration = 120,
-}: TokenProps): React.ReactElement {
-  const width = cell * 0.94;
-  const height = cell * 1.32;
+  disabled,
+  showBase = true,
+}: Props) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const reduce = useReducedMotion();
+  const { width, height } = tokenBox(cell);
+  const c = SEAT_HEX[color];
+  const rim = darken(c, 0.45);
+  const movable = state === "movable";
+  const selected = state === "selected";
+  const lift = selected ? -0.3 * cell : 0;
 
-  const angle = (Math.PI * 2 * stackIndex) / Math.max(1, stackCount);
-  const stackR = stackCount > 1 ? cell * 0.19 : 0;
-  const spreadX = stackCount > 1 ? Math.cos(angle) * stackR : 0;
-  const spreadY = stackCount > 1 ? Math.sin(angle) * stackR * 0.7 : 0;
-
-  const posX = useSharedValue(x);
-  const posY = useSharedValue(y);
-  const lift = useSharedValue(0);
-  const scale = useSharedValue(1);
-  const glow = useSharedValue(0);
-
+  const bob = useSharedValue(0);
+  const pop = useSharedValue(1);
   useEffect(() => {
-    const dx = Math.abs(posX.value - x);
-    const dy = Math.abs(posY.value - y);
-    posX.value = withTiming(x, {
-      duration: stepDuration,
-      easing: Easing.inOut(Easing.quad),
-    });
-    posY.value = withTiming(y, {
-      duration: stepDuration,
-      easing: Easing.inOut(Easing.quad),
-    });
-    if (dx > 1 || dy > 1) {
-      lift.value = withSequence(
-        withTiming(-Math.max(4, cell * 0.22), {
-          duration: 60,
-          easing: Easing.out(Easing.quad),
-        }),
-        withTiming(0, { duration: 70, easing: Easing.in(Easing.quad) }),
-        withTiming(-Math.max(2, cell * 0.08), { duration: 45 }),
-        withTiming(0, { duration: 55 }),
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [x, y]);
-
-  useEffect(() => {
-    cancelAnimation(scale);
-    cancelAnimation(glow);
-    if (legal) {
-      scale.value = withRepeat(
-        withSequence(
-          withTiming(1.12, {
-            duration: 420,
-            easing: Easing.inOut(Easing.ease),
-          }),
-          withTiming(1.02, {
-            duration: 420,
-            easing: Easing.inOut(Easing.ease),
-          }),
-        ),
-        -1,
-        false,
-      );
-      glow.value = withRepeat(
-        withSequence(
-          withTiming(1, { duration: 460 }),
-          withTiming(0.35, { duration: 460 }),
-        ),
-        -1,
-        false,
-      );
-    } else if (selected) {
-      scale.value = withTiming(1.28, { duration: 160 });
-      glow.value = withTiming(1, { duration: 160 });
+    cancelAnimation(bob);
+    if (movable && !reduce) {
+      const up = withTiming(-0.14 * cell, {
+        duration: 400,
+        easing: Easing.inOut(Easing.quad),
+      });
+      const down = withTiming(0, {
+        duration: 400,
+        easing: Easing.inOut(Easing.quad),
+      });
+      bob.value = withRepeat(withSequence(up, down), -1, false);
     } else {
-      scale.value = withTiming(1, { duration: 180 });
-      glow.value = withTiming(0, { duration: 180 });
+      bob.value = withTiming(movable ? -0.12 * cell : 0, { duration: 120 });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [legal, selected]);
+  }, [movable, reduce, cell, bob]);
 
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: posX.value - width / 2 + spreadX },
-      { translateY: posY.value - height * 0.82 + spreadY + lift.value },
-      { scale: scale.value * (stackCount > 1 ? 0.82 : 1) },
-    ],
-    zIndex: raised || selected || legal ? 40 : 30 + stackIndex,
-    opacity: dimmed ? 0.55 : 1,
-  }));
+  /* Pop the pin when it becomes selectable so the move list reads instantly. */
+  useEffect(() => {
+    if (movable && !reduce) {
+      pop.value = withSequence(
+        withTiming(1.14, { duration: 140, easing: Easing.out(Easing.quad) }),
+        withSpring(1, { damping: 9, stiffness: 170 }),
+      );
+    } else {
+      pop.value = withTiming(1, { duration: 120 });
+    }
+  }, [movable, reduce, pop]);
 
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: 0.25 + glow.value * 0.65,
+  const pinStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: bob.value + lift }, { scale: pop.value }],
   }));
+  const slop = Math.max(0, (44 - Math.min(width, height)) / 2);
+  const label = `${color} token${movable ? ", can move" : ""}${count > 1 ? `, stack of ${count}` : ""}`;
 
   return (
-    <Animated.View
-      pointerEvents={legal && onPress ? "auto" : "none"}
-      style={[styles.token, { width, height }, animStyle]}
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || !onPress}
+      hitSlop={{ top: slop, bottom: slop, left: slop, right: slop }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ width, height, opacity: state === "captured" ? 0.5 : 1 }}
     >
-      <Animated.View style={[styles.glow, glowStyle, { borderRadius: width }]}>
-        <View
-          style={[
-            styles.glowInner,
-            {
-              borderRadius: width,
-              borderColor: "#FFD75E",
-              width: width * 1.05,
-              height: width * 1.05,
-            },
-          ]}
-        />
-      </Animated.View>
-      <Pressable
-        onPress={onPress}
-        disabled={!legal || !onPress}
-        style={{ flex: 1 }}
-        hitSlop={12}
-        testID={testID}
+      {/* Layer 1: ring, glow, shadow (stays on the square while the pin bobs) */}
+      <Svg
+        width={width}
+        height={height}
+        viewBox={VIEWBOX}
+        style={StyleSheet.absoluteFill}
       >
-        <TokenArt color={color} darkColor={darkColor} />
-      </Pressable>
-    </Animated.View>
+        {movable && (
+          <G>
+            <Ellipse
+              cy={0.04}
+              rx={0.68}
+              ry={0.33}
+              fill="#FFD34D"
+              opacity={0.35}
+            />
+            <Ellipse
+              cy={0.04}
+              rx={0.6}
+              ry={0.28}
+              fill="none"
+              stroke="#FFD34D"
+              strokeWidth={0.1}
+            />
+          </G>
+        )}
+        {selected && (
+          <Ellipse cy={0.1} rx={0.55} ry={0.24} fill="#000" opacity={0.35} />
+        )}
+        {showBase && (
+          <G>
+            <Ellipse cy={0.05} rx={0.5} ry={0.22} fill={darken(c, 0.35)} />
+            <Ellipse cy={0.04} rx={0.42} ry={0.17} fill={c} />
+            <Ellipse
+              cy={0.04}
+              rx={0.28}
+              ry={0.11}
+              fill="none"
+              stroke={rim}
+              strokeWidth={0.07}
+            />
+          </G>
+        )}
+      </Svg>
+
+      {/* Layer 2: the pin (bobs / lifts) */}
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, pinStyle]}
+      >
+        <Svg width={width} height={height} viewBox={VIEWBOX}>
+          <Defs>
+            <LinearGradient id={`pn${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#FFFFFF" />
+              <Stop offset="1" stopColor="#BFC9DE" />
+            </LinearGradient>
+            <RadialGradient id={`hd${uid}`} cx="0.35" cy="0.3" r="0.8">
+              <Stop offset="0" stopColor={lighten(c, 0.6)} />
+              <Stop offset="0.45" stopColor={c} />
+              <Stop offset="1" stopColor={darken(c, 0.4)} />
+            </RadialGradient>
+          </Defs>
+          {selected && (
+            <Ellipse
+              cy={-0.04}
+              rx={0.6}
+              ry={0.28}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth={0.07}
+            />
+          )}
+          <Path
+            d={PIN}
+            fill={`url(#pn${uid})`}
+            stroke="#6B7690"
+            strokeWidth={0.05}
+          />
+          <Circle
+            cy={-0.86}
+            r={0.27}
+            fill={`url(#hd${uid})`}
+            stroke={rim}
+            strokeWidth={0.04}
+          />
+          <Ellipse
+            cx={-0.09}
+            cy={-0.95}
+            rx={0.09}
+            ry={0.06}
+            fill="#FFFFFF"
+            opacity={0.8}
+          />
+          <G transform="translate(0 -0.46)">
+            <Glyph color={color} fill={darken(c, 0.25)} />
+          </G>
+        </Svg>
+      </Animated.View>
+
+      {/* Layer 3: stack badge (static) */}
+      {count > 2 && (
+        <Svg
+          width={width}
+          height={height}
+          viewBox={VIEWBOX}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        >
+          <Circle
+            cx={0.4}
+            cy={-1.25}
+            r={0.25}
+            fill="#0A1F57"
+            stroke="#F5B82E"
+            strokeWidth={0.06}
+          />
+          <SvgText
+            x={0.4}
+            y={-1.15}
+            fontSize={0.3}
+            fontWeight="800"
+            fill="#FFFFFF"
+            textAnchor="middle"
+          >
+            {String(count)}
+          </SvgText>
+        </Svg>
+      )}
+    </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  token: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-  },
-  glow: {
-    position: "absolute",
-    left: "-14%",
-    top: "-6%",
-    right: "-14%",
-    bottom: "-6%",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  glowInner: {
-    borderWidth: 2,
-    backgroundColor: "rgba(255,215,94,0.16)",
-  },
-  art: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "flex-start",
-  },
-  groundShadow: {
-    position: "absolute",
-    bottom: "1%",
-    width: "74%",
-    height: "15%",
-    borderRadius: 999,
-    backgroundColor: "rgba(0,0,0,0.36)",
-  },
-  shadowFade: {
-    position: "absolute",
-    bottom: "1%",
-    width: "86%",
-    height: "24%",
-    borderRadius: 999,
-  },
-  rim: {
-    width: "96%",
-    aspectRatio: 1,
-    marginTop: "2%",
-    borderRadius: 999,
-    padding: "7%",
-    shadowColor: "#000000",
-    shadowOpacity: 0.45,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 6,
-  },
-  body: {
-    flex: 1,
-    borderRadius: 999,
-    overflow: "hidden",
-  },
-  specularLarge: {
-    position: "absolute",
-    left: "16%",
-    top: "14%",
-    width: "34%",
-    height: "26%",
-    borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.82)",
-    transform: [{ rotate: "-28deg" }],
-  },
-  specularSmall: {
-    position: "absolute",
-    right: "20%",
-    top: "12%",
-    width: "10%",
-    height: "10%",
-    borderRadius: 999,
-    backgroundColor: "rgba(255,255,255,0.55)",
-  },
-  innerRing: {
-    position: "absolute",
-    left: "30%",
-    top: "30%",
-    width: "40%",
-    height: "40%",
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: "rgba(255,255,255,0.22)",
-    backgroundColor: "rgba(255,255,255,0.06)",
-  },
-});
-
-export const Token = React.memo(TokenImpl);
+export const Token = memo(TokenImpl);
+export default Token;

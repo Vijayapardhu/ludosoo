@@ -4,90 +4,176 @@ import { LinearGradient } from "expo-linear-gradient";
 
 type Props = { children?: React.ReactNode };
 
+const TILE = 72;
+
+/** Low-opacity rotated checker, built once per viewport size. */
+function useChecker(width: number, height: number) {
+  return useMemo(() => {
+    const span = Math.ceil(Math.hypot(width, height) / TILE) + 2;
+    const items: { key: string; left: number; top: number }[] = [];
+    for (let r = 0; r < span; r++) {
+      for (let c = 0; c < span; c++) {
+        if ((r + c) % 2 !== 0) continue;
+        items.push({ key: `${r}-${c}`, left: c * TILE, top: r * TILE });
+      }
+    }
+    return { items, side: span * TILE };
+  }, [width, height]);
+}
+
 /**
- * Deep navy table-top backdrop with a repeating Ludo-board motif, a soft glow
- * behind the board and a vignette at the edges. Plain React Native views only.
+ * Layered game background: deep navy gradient, rotated checker, faint Ludo
+ * motifs, soft atmospheric lighting and an edge vignette. All layers are
+ * Views/gradients — no SVG dependency — so they render on every RN build.
  */
 export function GameBackground({ children }: Props): React.ReactElement {
   const { width, height } = useWindowDimensions();
-  const tile = Math.max(64, Math.round(width / 5));
-
-  const tiles = useMemo(() => {
-    const cols = Math.ceil(width / tile) + 1;
-    const rows = Math.ceil(height / tile) + 1;
-    const items: { key: string; left: number; top: number; light: boolean }[] =
-      [];
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        items.push({
-          key: `${r}-${c}`,
-          left: c * tile,
-          top: r * tile,
-          light: (r + c) % 2 === 0,
-        });
-      }
-    }
-    return items;
-  }, [width, height, tile]);
-
-  const half = tile * 0.5;
+  const checker = useChecker(width, height);
 
   return (
     <View style={styles.root}>
+      {/* base */}
       <LinearGradient
-        colors={["#0B1F45", "#0A1A3C", "#061029"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.4, y: 1 }}
+        colors={["#24509B", "#173C7C", "#0E2C62", "#0A2450"]}
+        locations={[0, 0.34, 0.72, 1]}
+        start={{ x: 0.18, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
 
-      {/* checker motif */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        {tiles.map((t) => (
+      {/* diagonal checker */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: width / 2 - checker.side / 2,
+          top: height / 2 - checker.side / 2,
+          width: checker.side,
+          height: checker.side,
+          transform: [{ rotate: "45deg" }],
+        }}
+      >
+        {checker.items.map((t) => (
           <View
             key={t.key}
             style={{
               position: "absolute",
               left: t.left,
               top: t.top,
-              width: half,
-              height: half,
-              borderRadius: 12,
-              backgroundColor: t.light
-                ? "rgba(46,95,184,0.10)"
-                : "rgba(76,134,232,0.06)",
+              width: TILE,
+              height: TILE,
+              backgroundColor: "rgba(255,255,255,0.022)",
             }}
           />
         ))}
       </View>
 
-      {/* board glow */}
+      {/* faint Ludo-board motifs */}
+      {[0, 1, 2].map((i) => {
+        const box = Math.min(width, height) * (0.86 + i * 0.2);
+        return (
+          <View
+            key={`motif-${i}`}
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: width / 2 - box / 2,
+              top: height / 2 - box / 2,
+              width: box,
+              height: box,
+              borderWidth: 1,
+              borderColor: "rgba(173,199,255,0.045)",
+              borderRadius: box * 0.04,
+              transform: [{ rotate: `${i * 15 - 12}deg` }],
+            }}
+          />
+        );
+      })}
       <View
         pointerEvents="none"
         style={{
           position: "absolute",
-          left: width * 0.5 - width * 0.75,
-          top: height * 0.46 - width * 0.75,
-          width: width * 1.5,
-          height: width * 1.5,
-          borderRadius: width * 0.75,
-          backgroundColor: "rgba(47,106,217,0.16)",
+          left: width / 2 - 2,
+          top: 0,
+          width: 4,
+          height: height,
+          backgroundColor: "rgba(173,199,255,0.025)",
+        }}
+      />
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: 0,
+          top: height / 2 - 2,
+          width: width,
+          height: 4,
+          backgroundColor: "rgba(173,199,255,0.025)",
+        }}
+      />
+
+      {/* soft light pools */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: -width * 0.32,
+          top: -height * 0.18,
+          width: width * 1.1,
+          height: height * 0.62,
+          borderRadius: width * 0.55,
+          backgroundColor: "rgba(47,107,234,0.11)",
+          transform: [{ rotate: "-18deg" }],
+        }}
+      />
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          right: -width * 0.38,
+          bottom: -height * 0.22,
+          width: width * 1.1,
+          height: height * 0.6,
+          borderRadius: width * 0.55,
+          backgroundColor: "rgba(59,117,220,0.1)",
+          transform: [{ rotate: "22deg" }],
         }}
       />
 
       {/* vignette */}
       <LinearGradient
         pointerEvents="none"
-        colors={[
-          "rgba(0,2,8,0.55)",
-          "rgba(0,2,8,0.00)",
-          "rgba(0,2,8,0.00)",
-          "rgba(0,2,8,0.62)",
-        ]}
-        locations={[0, 0.22, 0.78, 1]}
+        colors={["rgba(2,7,20,0.28)", "rgba(2,7,20,0)"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, { height: height * 0.22 }]}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={["rgba(2,7,20,0)", "rgba(2,7,20,0.22)"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        style={[
+          StyleSheet.absoluteFill,
+          { top: height * 0.78, height: height * 0.22 },
+        ]}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={["rgba(2,7,20,0.42)", "rgba(2,7,20,0)"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[StyleSheet.absoluteFill, { width: width * 0.16 }]}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={["rgba(2,7,20,0)", "rgba(2,7,20,0.42)"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={[
+          StyleSheet.absoluteFill,
+          { left: width * 0.84, width: width * 0.16 },
+        ]}
       />
 
       {children}
@@ -96,5 +182,5 @@ export function GameBackground({ children }: Props): React.ReactElement {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#081428" },
+  root: { flex: 1, backgroundColor: "#0A2450", overflow: "hidden" },
 });

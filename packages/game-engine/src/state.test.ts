@@ -26,7 +26,7 @@ describe("ruleset model", () => {
     expect(CLASSIC_V1.starSquares).toEqual([8, 21, 34, 47]);
     expect(CLASSIC_V1.extraTurn).toEqual({
       onSix: true,
-      onCapture: false,
+      onCapture: true,
       onEntry: true,
     });
     expect(CLASSIC_V1.threeSixesNoMove).toBe(true);

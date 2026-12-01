@@ -4,6 +4,12 @@ All notable changes. Semantic-ish versioning per package later. `Unreleased` unt
 
 ## Unreleased
 
+### Ludo capture, movement feedback, and dice polish (2026-12-01)
+- `classic-v1` capture on a non-safe shared square now grants one additional roll, as the owner-selected house rule recorded in ADR-0012; public rule sources describe this as variant-specific, not universal.
+- Captured tokens animate backwards along their board route to base. Each route step gets a contained cell-wave, soft tick sound, and haptic; token entry now gets a stepped animation too.
+- Added a pulsing active-yard border, stronger dice-roll/landing haptics, and a delayed pass after a no-move roll so the die shows the result before the next player becomes active.
+- Dice now tumbles across three axes with a brief landing bounce; the initial face remains one. Slot centers are pure white.
+
 ### Premium game screen rebuilt without SVG (2026-12-01)
 - `react-native-svg` shapes painted nothing on this RN/Fabric build, so the premium Pass N Play screen rendered a black board. The visual layer is now plain React Native views + `expo-linear-gradient`:
   - `components/game/LudoBoardPlate.tsx` - 15x15 plate: metallic frame, gradient territory bases with white token bays, 52-cell track, drawn safe-square sparkles, 5-cell colour home lanes, four-quadrant centre home with gold hub and plate sheen.

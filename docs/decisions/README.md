@@ -13,5 +13,6 @@ One file per decision: `ADR-NNNN-short-title.md`. Template sections: **Context &
 - ADR-0007 — stack & architecture boundaries per approved plan; framework choice deferred to Phase 3 — **Approved (stack) / Deferred (framework)**
 - ADR-0008 — source markdown cleanup + truncation handling (no content invention) — **Approved**
 - ADR-0009 — Sprint 0.2 scaffolding & tooling (npm workspaces, TS, Vitest, ESLint, Prettier, Expo, CI) — **Approved**
+- ADR-0012 — capture grants an extra roll in classic-v1 — **Accepted**
 
 Unresolved items: `open-questions.md`.

@@ -20,7 +20,7 @@ export interface Ruleset {
   readonly startSquares: readonly number[]; // all possible; occupied first-N; seat i -> startSquares[i]
   readonly starSquares: readonly number[]; // safe stars; classic 4 always; extended N
   readonly entryRoll: number; // 6
-  readonly extraTurn: ExtraTurnPolicy; // classic onSix only (approved); onEntry implied by onSix+entryRoll... kept explicit
+  readonly extraTurn: ExtraTurnPolicy; // capture/six bonuses vary by ruleset
   readonly threeSixesNoMove: boolean; // 3rd consecutive six in a turn: no move + end turn
   readonly exactFinish: boolean; // true
   readonly matchEndMode: MatchEndMode;
@@ -56,7 +56,7 @@ export const CLASSIC_V1: Ruleset = {
   startSquares: [...CLASSIC_STARTS],
   starSquares: [...CLASSIC_STARS], // 4 stars always safe
   entryRoll: 6,
-  extraTurn: { onSix: true, onCapture: false, onEntry: true }, // onEntry inherits six (entry requires 6)
+  extraTurn: { onSix: true, onCapture: true, onEntry: true }, // sixes and captures earn another roll
   threeSixesNoMove: true,
   exactFinish: true,
   matchEndMode: "full-standings",

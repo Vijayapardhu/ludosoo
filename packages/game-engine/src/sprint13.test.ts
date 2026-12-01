@@ -103,20 +103,21 @@ describe("capture", () => {
     expect(m.value.players.find((p) => p.seat === 0)?.tokens[0]?.progress).toBe(
       4,
     );
+    expect(m.value.turn).toMatchObject({ seat: 0, phase: "ROLL", roll: null });
   });
 
   it("landing on opponent on SAFE square does NOT capture", () => {
     const s = classic(4);
-    // safe square 8 (star). roll 1..6: seat0 progress2 +6 = square8. seat1 on square8. No capture on safe.
+    // safe square 8 (star). roll 4: seat0 progress4 +4 = square8. Seat1 shares it; neither capture nor capture bonus applies.
     const w2: MatchState = {
       ...s,
-      turn: { seat: 0, phase: "MOVE", consecutiveSixes: 0, roll: 6 },
+      turn: { seat: 0, phase: "MOVE", consecutiveSixes: 0, roll: 4 },
       players: s.players.map((p) => {
         if (p.seat === 0)
           return {
             ...p,
             tokens: p.tokens.map((t, i) =>
-              i === 0 ? { ...t, progress: 2 } : t,
+              i === 0 ? { ...t, progress: 4 } : t,
             ),
           };
         if (p.seat === 1)
@@ -138,6 +139,7 @@ describe("capture", () => {
     expect(
       m.value.players.find((p) => p.seat === 1)?.tokens[0]?.progress,
     ).not.toBe(BASE_PROGRESS); // safe, not captured
+    expect(m.value.turn).toMatchObject({ seat: 1, phase: "ROLL", roll: null });
   });
 
   it("capture cannot happen on home column / finish", () => {

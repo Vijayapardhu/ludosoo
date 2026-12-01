@@ -1,37 +1,59 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type TokenOverride = { progress: number; stepDuration: number };
+export type TokenOverride = {
+  progress: number;
+  stepDuration: number;
+  stepKind?: MoveStepKind;
+};
 
-export type CaptureInput = { id: string; fromProgress: number };
+export type CaptureInput = {
+  id: string;
+  seat: number;
+  fromProgress: number;
+};
 
 export type MoveAnimInput = {
   tokenId: string;
+  seat: number;
   fromProgress: number;
   toProgress: number;
   captures: CaptureInput[];
   reachedHome: boolean;
 };
 
+export type MoveStepKind = "move" | "capture";
+
 type Options = {
-  onStep?: (step: number) => void;
+  onStep?: (step: number, seat: number, kind: MoveStepKind) => void;
   onCapture?: (capture: CaptureInput) => void;
   onHomeArrival?: () => void;
   onDone?: () => void;
 };
 
-const STEP_MS = 118;
+const STEP_MS = 130;
 const SETTLE_MS = 200;
 const CAPTURE_HOLD_MS = 160;
-const CAPTURE_FLIGHT_MS = 420;
+const CAPTURE_RETURN_MIN_MS = 300;
+const CAPTURE_RETURN_MAX_MS = 850;
+const CAPTURE_RETURN_MS_PER_CELL = 14;
+
+function captureReturnDuration(fromProgress: number): number {
+  return Math.min(
+    CAPTURE_RETURN_MAX_MS,
+    Math.max(
+      CAPTURE_RETURN_MIN_MS,
+      (fromProgress + 1) * CAPTURE_RETURN_MS_PER_CELL,
+    ),
+  );
+}
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
- * Drives the visual token animation. The authoritative engine state has
- * already been updated when this runs; overrides only move the *pictures*
- * step by step so no rule is re-implemented here.
+ * Drives visual token paths from an engine-validated move. Captured pieces
+ * ghost-glide backwards along their route before returning to their yard.
  */
 export function useMoveAnimation(options: Options) {
   const [overrides, setOverrides] = useState<Record<string, TokenOverride>>({});
@@ -68,38 +90,61 @@ export function useMoveAnimation(options: Options) {
       const still = () => runId.current === myRun;
       setAnimating(true);
 
-      const { tokenId, fromProgress, toProgress } = input;
+      const { tokenId, seat, fromProgress, toProgress } = input;
+      patch(tokenId, {
+        progress: fromProgress,
+        stepDuration: 0,
+        stepKind: "move",
+      });
 
-      // hold the mover at its origin while the engine state is already ahead
-      patch(tokenId, { progress: fromProgress, stepDuration: 0 });
-
-      for (let p = fromProgress + 1; p <= toProgress; p++) {
+      if (fromProgress < 0 && toProgress >= 0) {
         await wait(STEP_MS);
         if (!still()) return;
-        patch(tokenId, { progress: p, stepDuration: STEP_MS });
-        optionRef.current.onStep?.(p);
+        patch(tokenId, {
+          progress: 0,
+          stepDuration: STEP_MS,
+          stepKind: "move",
+        });
+        optionRef.current.onStep?.(0, seat, "move");
+      } else {
+        for (let p = fromProgress + 1; p <= toProgress; p++) {
+          await wait(STEP_MS);
+          if (!still()) return;
+          patch(tokenId, {
+            progress: p,
+            stepDuration: STEP_MS,
+            stepKind: "move",
+          });
+          optionRef.current.onStep?.(p, seat, "move");
+        }
       }
 
       await wait(SETTLE_MS);
       if (!still()) return;
-      patch(tokenId, null);
 
-      if (input.captures.length > 0) {
-        for (const capture of input.captures) {
-          patch(capture.id, {
-            progress: capture.fromProgress,
-            stepDuration: 0,
-          });
-        }
+      for (const capture of input.captures) {
+        optionRef.current.onCapture?.(capture);
+        patch(capture.id, {
+          progress: capture.fromProgress,
+          stepDuration: 0,
+          stepKind: "capture",
+        });
         await wait(CAPTURE_HOLD_MS);
         if (!still()) return;
-        input.captures.forEach((capture) => {
-          optionRef.current.onCapture?.(capture);
-          patch(capture.id, { progress: -1, stepDuration: CAPTURE_FLIGHT_MS });
+
+        const returnDuration = captureReturnDuration(capture.fromProgress);
+        patch(capture.id, {
+          progress: capture.fromProgress,
+          stepDuration: returnDuration,
+          stepKind: "capture",
         });
-        await wait(CAPTURE_FLIGHT_MS + 80);
+        await wait(returnDuration);
         if (!still()) return;
-        input.captures.forEach((capture) => patch(capture.id, null));
+        patch(capture.id, {
+          progress: -1,
+          stepDuration: 0,
+          stepKind: "move",
+        });
       }
 
       if (input.reachedHome) {
@@ -108,8 +153,10 @@ export function useMoveAnimation(options: Options) {
         optionRef.current.onHomeArrival?.();
       }
 
-      setAnimating(false);
       optionRef.current.onDone?.();
+      patch(tokenId, null);
+      input.captures.forEach((capture) => patch(capture.id, null));
+      setAnimating(false);
     },
     [patch],
   );
