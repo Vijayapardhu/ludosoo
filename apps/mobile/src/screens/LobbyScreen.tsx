@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_800ExtraBold",
     letterSpacing: 1.5,
   },
-  title: { color: "#FFFFFF", fontFamily: "LilitaOne_400Regular", marginTop: 4 },
+  title: { color: "#FFFFFF", fontFamily: "LilitaOne", marginTop: 4 },
   subtitle: { color: "#DCE8FF", lineHeight: 21, marginTop: 6 },
   codeCard: {
     borderRadius: 18,
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   },
   code: {
     color: palette.gold,
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     letterSpacing: 7,
   },
   actions: { flexDirection: "row", width: "100%" },
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.gold,
     marginBottom: 12,
   },
-  queueTitle: { color: "#FFFFFF", fontFamily: "LilitaOne_400Regular" },
+  queueTitle: { color: "#FFFFFF", fontFamily: "LilitaOne" },
   queueBody: {
     color: "#B9CBF5",
     fontSize: 13,
@@ -415,7 +415,8 @@ const styles = StyleSheet.create({
   },
   leaveText: {
     color: "#FFFFFF",
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     letterSpacing: 0.6,
   },
 });
+

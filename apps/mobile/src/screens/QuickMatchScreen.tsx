@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     fontFamily: "Nunito_800ExtraBold",
     letterSpacing: 1.6,
   },
-  title: { color: "#FFFFFF", fontFamily: "LilitaOne_400Regular", marginTop: 4 },
+  title: { color: "#FFFFFF", fontFamily: "LilitaOne", marginTop: 4 },
   subtitle: { color: "#DCE8FF", lineHeight: 22, marginTop: 8 },
   connection: { flexDirection: "row", alignItems: "center", gap: 8 },
   dot: { width: 9, height: 9, borderRadius: 5 },
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     borderWidth: 2,
   },
-  optionTitle: { color: "#FFFFFF", fontFamily: "LilitaOne_400Regular" },
+  optionTitle: { color: "#FFFFFF", fontFamily: "LilitaOne" },
   optionNote: { color: "#B9CBF5", marginTop: 2 },
   radio: {
     width: 22,
@@ -183,7 +183,8 @@ const styles = StyleSheet.create({
   },
   searchText: {
     color: "#2B1A00",
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     letterSpacing: 0.5,
   },
 });
+

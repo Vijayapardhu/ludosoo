@@ -306,7 +306,7 @@ export function HomeScreen({
               >
                 <Text
                   style={{
-                    fontFamily: "LilitaOne_400Regular",
+                    fontFamily: "LilitaOne",
                     fontSize: S(22),
                     color: "#fff",
                     letterSpacing: S(1),
@@ -341,7 +341,7 @@ export function HomeScreen({
                 >
                   <Text
                     style={{
-                      fontFamily: "LilitaOne_400Regular",
+                      fontFamily: "LilitaOne",
                       fontSize: S(18),
                       color: activeTab === "create" ? "#2B1A00" : "#B9CBF5",
                     }}
@@ -364,7 +364,7 @@ export function HomeScreen({
                 >
                   <Text
                     style={{
-                      fontFamily: "LilitaOne_400Regular",
+                      fontFamily: "LilitaOne",
                       fontSize: S(18),
                       color: activeTab === "join" ? "#2B1A00" : "#B9CBF5",
                     }}
@@ -413,7 +413,7 @@ export function HomeScreen({
                         {i < digits.length && (
                           <Text
                             style={{
-                              fontFamily: "LilitaOne_400Regular",
+                              fontFamily: "LilitaOne",
                               fontSize: S(20),
                               color: "#2B1A00",
                             }}
@@ -455,7 +455,7 @@ export function HomeScreen({
                     >
                       <Text
                         style={{
-                          fontFamily: "LilitaOne_400Regular",
+                          fontFamily: "LilitaOne",
                           fontSize: S(17),
                           color: "#fff",
                         }}
@@ -484,7 +484,7 @@ export function HomeScreen({
                   >
                     <Text
                       style={{
-                        fontFamily: "LilitaOne_400Regular",
+                        fontFamily: "LilitaOne",
                         fontSize: S(24),
                         letterSpacing: S(0.5),
                         color: "#2B1A00",
@@ -538,7 +538,7 @@ export function HomeScreen({
                         >
                           <Text
                             style={{
-                              fontFamily: "LilitaOne_400Regular",
+                              fontFamily: "LilitaOne",
                               fontSize: S(14),
                               color: selected ? "#fff" : "#B9CBF5",
                             }}
@@ -604,7 +604,7 @@ export function HomeScreen({
                       <View style={{ flex: 1 }}>
                         <Text
                           style={{
-                            fontFamily: "LilitaOne_400Regular",
+                            fontFamily: "LilitaOne",
                             fontSize: S(16),
                             color: teamUp ? "#2B1A00" : "#fff",
                           }}
@@ -667,7 +667,7 @@ export function HomeScreen({
                   >
                     <Text
                       style={{
-                        fontFamily: "LilitaOne_400Regular",
+                        fontFamily: "LilitaOne",
                         fontSize: S(24),
                         letterSpacing: S(0.5),
                         color: "#2B1A00",
@@ -756,7 +756,7 @@ export function HomeScreen({
               >
                 <Text
                   style={{
-                    fontFamily: "LilitaOne_400Regular",
+                    fontFamily: "LilitaOne",
                     fontSize: S(22),
                     color: "#fff",
                     letterSpacing: S(1),
@@ -816,7 +816,7 @@ export function HomeScreen({
                   >
                     <Text
                       style={{
-                        fontFamily: "LilitaOne_400Regular",
+                        fontFamily: "LilitaOne",
                         fontSize: S(18),
                         color: passMode === m.key ? "#2B1A00" : "#B9CBF5",
                       }}
@@ -861,7 +861,7 @@ export function HomeScreen({
                     >
                       <Text
                         style={{
-                          fontFamily: "LilitaOne_400Regular",
+                          fontFamily: "LilitaOne",
                           fontSize: S(20),
                           color: selected ? "#2B1A00" : "#fff",
                         }}
@@ -908,7 +908,7 @@ export function HomeScreen({
               >
                 <Text
                   style={{
-                    fontFamily: "LilitaOne_400Regular",
+                    fontFamily: "LilitaOne",
                     fontSize: S(24),
                     letterSpacing: S(0.5),
                     color: "#2B1A00",
@@ -975,7 +975,7 @@ export function HomeScreen({
           >
             <Text
               style={{
-                fontFamily: "LilitaOne_400Regular",
+                fontFamily: "LilitaOne",
                 fontSize: S(24),
                 color: "#fff",
               }}
@@ -1107,7 +1107,7 @@ export function HomeScreen({
           </View>
           <Text
             style={{
-              fontFamily: "LilitaOne_400Regular",
+              fontFamily: "LilitaOne",
               fontSize: S(56),
               lineHeight: S(60),
               letterSpacing: S(0.5),
@@ -1179,7 +1179,7 @@ export function HomeScreen({
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
-                    fontFamily: "LilitaOne_400Regular",
+                    fontFamily: "LilitaOne",
                     fontSize: S(28),
                     lineHeight: S(30),
                     letterSpacing: S(0.5),
@@ -1517,7 +1517,7 @@ function ModeTile({
         <ModeIcon mode={mode.key} size={S(40)} />
         <Text
           style={{
-            fontFamily: "LilitaOne_400Regular",
+            fontFamily: "LilitaOne",
             fontSize: S(19),
             letterSpacing: S(0.5),
             color: "#fff",
@@ -1543,3 +1543,4 @@ function ModeTile({
     </TouchableOpacity>
   );
 }
+

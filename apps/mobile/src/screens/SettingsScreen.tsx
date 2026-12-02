@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.8,
   },
   title: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     color: "#FFE9A8",
   },
   accountCard: {
@@ -520,11 +520,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   avatarText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     color: "#FFFFFF",
   },
   accountName: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     color: "#FFFFFF",
   },
   accountMeta: {
@@ -621,3 +621,4 @@ const styles = StyleSheet.create({
     color: "#8FA6D6",
   },
 });
+

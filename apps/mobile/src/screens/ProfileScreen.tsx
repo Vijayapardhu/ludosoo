@@ -705,7 +705,7 @@ const styles = StyleSheet.create({
   },
   heroInfo: { flex: 1, minWidth: 0 },
   name: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     color: palette.goldBright,
   },
   badgeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
   },
   codeValue: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     letterSpacing: 2,
     color: palette.blueDark,
   },
@@ -772,7 +772,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(6,20,43,0.6)",
     alignItems: "center",
   },
-  statValue: { fontFamily: "LilitaOne_400Regular" },
+  statValue: { fontFamily: "LilitaOne" },
   statLabel: {
     fontFamily: "Nunito_800ExtraBold",
     color: "#B9CBF5",
@@ -787,7 +787,7 @@ const styles = StyleSheet.create({
   },
   infoCell: { flex: 1, alignItems: "center" },
   infoDivider: { width: 1, alignSelf: "stretch", backgroundColor: "#24457F" },
-  infoValue: { fontFamily: "LilitaOne_400Regular", color: "#FFFFFF" },
+  infoValue: { fontFamily: "LilitaOne", color: "#FFFFFF" },
   infoLabel: {
     fontFamily: "Nunito_800ExtraBold",
     color: "#B9CBF5",
@@ -872,7 +872,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sheetTitle: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 22,
     color: "#FFFFFF",
     textAlign: "center",
@@ -925,3 +925,4 @@ const styles = StyleSheet.create({
   sheetButtons: { flexDirection: "row", gap: 10 },
   sheetBtn: { flex: 1, flexBasis: 0, height: 44 },
 });
+

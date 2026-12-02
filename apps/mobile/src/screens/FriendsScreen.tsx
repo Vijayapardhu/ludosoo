@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: {
     flex: 1,
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 28,
     color: "#FFD34D",
   },
@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
     color: "#9CC2FF",
   },
   codeValue: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 26,
     letterSpacing: 5,
     color: "#FFD34D",
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
   },
   addBtnBusy: { opacity: 0.6 },
   addBtnText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 15,
     color: "#fff",
   },
@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   emptyTitle: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 18,
     color: "#fff",
   },
@@ -468,7 +468,7 @@ const styles = StyleSheet.create({
   },
   trainerInfo: { flex: 1 },
   friendName: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 18,
     letterSpacing: 0.4,
     color: "#fff",
@@ -521,3 +521,4 @@ const styles = StyleSheet.create({
     color: "#9CC2FF",
   },
 });
+

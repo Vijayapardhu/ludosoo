@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   label: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 19,
     color: "#fff",
     textShadowColor: "rgba(0,0,0,0.4)",
@@ -103,3 +103,4 @@ const styles = StyleSheet.create({
     color: "#fff",
   },
 });
+

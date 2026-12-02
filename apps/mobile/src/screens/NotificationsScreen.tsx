@@ -561,7 +561,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1.8,
   },
   title: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     color: "#FFE9A8",
   },
   subtitle: {
@@ -679,7 +679,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     marginTop: 14,
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     color: "#FFE9A8",
   },
   emptyBody: {
@@ -703,3 +703,4 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
 });
+

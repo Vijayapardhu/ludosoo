@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     paddingVertical: 5,
     borderRadius: 6,
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 22,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     borderColor: "#fff3c4",
   },
   chipText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 20,
     color: "#fff",
   },
@@ -216,9 +216,10 @@ const styles = StyleSheet.create({
     shadowRadius: 0,
   },
   btnStartText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 24,
     letterSpacing: 0.5,
     color: "#2B1A00",
   },
 });
+

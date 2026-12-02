@@ -45,7 +45,7 @@ export function SplashScreen(): React.ReactNode {
           </View>
           <Text
             style={{
-              fontFamily: "LilitaOne_400Regular",
+              fontFamily: "LilitaOne",
               fontSize: S(64),
               lineHeight: S(70),
               letterSpacing: S(0.5),
@@ -117,3 +117,4 @@ export function SplashScreen(): React.ReactNode {
     </GameBackground>
   );
 }
+

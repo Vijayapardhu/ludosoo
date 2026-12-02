@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     paddingVertical: 5,
     borderRadius: 6,
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 22,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F5B82E",
   },
   segBtnText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 18,
     color: "#B9CBF5",
   },
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     borderColor: "#F5B82E",
   },
   digitText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontWeight: "400",
     fontSize: 20,
     color: "#2B1A00",
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     shadowRadius: 0,
   },
   pasteBtnText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 17,
     color: "#fff",
   },
@@ -233,9 +233,10 @@ const styles = StyleSheet.create({
     shadowRadius: 0,
   },
   btnJoinText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 24,
     letterSpacing: 0.5,
     color: "#2B1A00",
   },
 });
+

@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 34,
     paddingVertical: 5,
     borderRadius: 6,
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 24,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 3 },
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   },
   place: {
     width: 30,
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 24,
     color: "#FFD34D",
   },
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   },
   name: {
     flex: 1,
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 19,
     letterSpacing: 0.5,
     color: "#fff",
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     shadowRadius: 0,
   },
   btnRematchText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 24,
     letterSpacing: 0.5,
     color: "#2B1A00",
@@ -246,3 +246,4 @@ const styles = StyleSheet.create({
     color: "#fff",
   },
 });
+

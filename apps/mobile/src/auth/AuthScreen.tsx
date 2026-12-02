@@ -113,7 +113,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
             </View>
             <Text
               style={{
-                fontFamily: "LilitaOne_400Regular",
+                fontFamily: "LilitaOne",
                 fontSize: S(54),
                 lineHeight: S(60),
                 letterSpacing: S(0.5),
@@ -187,7 +187,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
                 </View>
                 <Text
                   style={{
-                    fontFamily: "LilitaOne_400Regular",
+                    fontFamily: "LilitaOne",
                     fontSize: S(19),
                     letterSpacing: S(0.5),
                     color: "#10307F",
@@ -225,7 +225,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
               >
                 <Text
                   style={{
-                    fontFamily: "LilitaOne_400Regular",
+                    fontFamily: "LilitaOne",
                     fontSize: S(19),
                     letterSpacing: S(0.5),
                     color: "#fff",
@@ -290,7 +290,7 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
               >
                 <Text
                   style={{
-                    fontFamily: "LilitaOne_400Regular",
+                    fontFamily: "LilitaOne",
                     fontSize: S(19),
                     letterSpacing: S(0.5),
                     color: "#fff",
@@ -326,3 +326,4 @@ export function LoginScreen({ onEmailAuth }: Props): React.ReactNode {
     </GameBackground>
   );
 }
+

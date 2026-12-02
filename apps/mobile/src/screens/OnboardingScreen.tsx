@@ -151,7 +151,7 @@ export function OnboardingScreen({ onComplete }: Props): React.ReactNode {
             right: S(24),
             top: S(420),
             textAlign: "center",
-            fontFamily: "LilitaOne_400Regular",
+            fontFamily: "LilitaOne",
             fontSize: S(34),
             lineHeight: S(38),
             letterSpacing: S(0.5),
@@ -244,7 +244,7 @@ export function OnboardingScreen({ onComplete }: Props): React.ReactNode {
           >
             <Text
               style={{
-                fontFamily: "LilitaOne_400Regular",
+                fontFamily: "LilitaOne",
                 fontSize: S(24),
                 letterSpacing: S(0.5),
                 color: palette.goldText,
@@ -258,3 +258,4 @@ export function OnboardingScreen({ onComplete }: Props): React.ReactNode {
     </GameBackground>
   );
 }
+

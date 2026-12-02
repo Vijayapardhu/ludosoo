@@ -1098,7 +1098,7 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   victoryTitle: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 30,
     color: "#FFD75E",
     letterSpacing: 2,
@@ -1194,7 +1194,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   saveTitle: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 18,
     color: "#FFD75E",
     textAlign: "center",
@@ -1258,3 +1258,4 @@ const styles = StyleSheet.create({
   },
   saveConfirmText: { color: "#3A2705", fontFamily: "Nunito_700Bold" },
 });
+

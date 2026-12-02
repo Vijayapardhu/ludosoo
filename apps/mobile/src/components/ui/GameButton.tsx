@@ -161,10 +161,11 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 19,
     fontWeight: "400",
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     letterSpacing: 0.5,
     textShadowColor: "rgba(0,0,0,0.4)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 0,
   },
 });
+

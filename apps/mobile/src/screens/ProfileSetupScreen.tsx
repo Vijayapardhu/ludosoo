@@ -64,7 +64,7 @@ export function ProfileSetupScreen({ onComplete }: Props): React.ReactNode {
               style={{
                 marginTop: S(56),
                 textAlign: "center",
-                fontFamily: "LilitaOne_400Regular",
+                fontFamily: "LilitaOne",
                 fontSize: S(34),
                 letterSpacing: S(0.5),
                 color: palette.goldBright,
@@ -198,7 +198,7 @@ export function ProfileSetupScreen({ onComplete }: Props): React.ReactNode {
               >
                 <Text
                   style={{
-                    fontFamily: "LilitaOne_400Regular",
+                    fontFamily: "LilitaOne",
                     fontSize: S(24),
                     letterSpacing: S(0.5),
                     color: palette.goldText,
@@ -214,3 +214,4 @@ export function ProfileSetupScreen({ onComplete }: Props): React.ReactNode {
     </GameBackground>
   );
 }
+

@@ -1048,7 +1048,7 @@ const styles = StyleSheet.create({
   },
   saveTitle: {
     color: "#FFFFFF",
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 22,
     textAlign: "center",
   },
@@ -1122,3 +1122,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
 });
+

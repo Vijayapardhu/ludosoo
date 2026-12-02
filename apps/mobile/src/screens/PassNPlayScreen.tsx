@@ -336,13 +336,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     paddingVertical: 5,
     borderRadius: 6,
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 22,
     marginBottom: 10,
   },
   stepTag: {
     color: "#FFD34D",
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 14,
     letterSpacing: 1,
     marginTop: 6,
@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
   },
   chipSelected: { backgroundColor: "#E59A0B", borderColor: "#fff3c4" },
   chipDisabled: { opacity: 0.35 },
-  chipText: { fontFamily: "LilitaOne_400Regular", fontSize: 20, color: "#fff" },
+  chipText: { fontFamily: "LilitaOne", fontSize: 20, color: "#fff" },
   chipTextSelected: { color: "#2B1A00" },
   chipTextDisabled: { color: "#9CC2FF" },
   note: { fontSize: 12, fontWeight: "800", color: "#DCE8FF", marginTop: 10 },
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   btnBackText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 18,
     color: "#fff",
   },
@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   btnStartText: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 22,
     letterSpacing: 0.5,
     color: "#2B1A00",
@@ -471,7 +471,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   savedName: {
-    fontFamily: "LilitaOne_400Regular",
+    fontFamily: "LilitaOne",
     fontSize: 15,
     color: "#FFD34D",
   },
@@ -492,3 +492,4 @@ const styles = StyleSheet.create({
   linkBack: { alignSelf: "center", marginTop: 18, padding: 8 },
   linkBackText: { color: "#B9CBF5", fontWeight: "800", fontSize: 13 },
 });
+

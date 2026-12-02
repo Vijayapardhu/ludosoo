@@ -140,7 +140,7 @@ export function EmailAuthScreen({ onBack }: Props): React.ReactNode {
 
           <Text
             style={{
-              fontFamily: "LilitaOne_400Regular",
+              fontFamily: "LilitaOne",
               fontSize: S(54),
               lineHeight: S(60),
               letterSpacing: S(0.5),
@@ -177,7 +177,7 @@ export function EmailAuthScreen({ onBack }: Props): React.ReactNode {
               >
                 <Text
                   style={{
-                    fontFamily: "LilitaOne_400Regular",
+                    fontFamily: "LilitaOne",
                     fontSize: S(19),
                     letterSpacing: S(0.5),
                     color: "#fff",
@@ -303,7 +303,7 @@ export function EmailAuthScreen({ onBack }: Props): React.ReactNode {
                 >
                   <Text
                     style={{
-                      fontFamily: "LilitaOne_400Regular",
+                      fontFamily: "LilitaOne",
                       fontSize: S(19),
                       letterSpacing: S(0.5),
                       color: "#fff",
@@ -337,7 +337,7 @@ export function EmailAuthScreen({ onBack }: Props): React.ReactNode {
                   >
                     <Text
                       style={{
-                        fontFamily: "LilitaOne_400Regular",
+                        fontFamily: "LilitaOne",
                         fontSize: S(24),
                         letterSpacing: S(0.5),
                         color: palette.goldText,
@@ -376,3 +376,4 @@ export function EmailAuthScreen({ onBack }: Props): React.ReactNode {
     </GameBackground>
   );
 }
+
