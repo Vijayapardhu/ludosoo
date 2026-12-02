@@ -34,7 +34,8 @@ const clone = process.env.LUDO_BUILD_CLONE || "C:\\ludo";
 const vm = process.env.LUDO_VM || "ubuntu@129.225.71.179";
 const key = process.env.LUDO_SSH_KEY || "C:\\Users\\PARDHU\\Downloads\\foodiehub.key";
 const repoSlug = process.env.LUDO_GH_REPO || "Vijayapardhu/ludosoo";
-const mirrorBase = process.env.LUDO_MIRROR_BASE || "https://api.ludo.vijayapardhu.tech/downloads";
+const mirrorBase =
+  process.env.LUDO_MIRROR_BASE || "https://129-225-71-179.sslip.io/downloads";
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: "inherit", shell: process.platform === "win32", ...options });
