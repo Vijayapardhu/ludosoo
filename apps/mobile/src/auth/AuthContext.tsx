@@ -35,6 +35,7 @@ import {
   type RemoteMessage,
 } from "@react-native-firebase/messaging";
 import { GameSession } from "../ws/GameSession";
+import { loadPlayerProfile } from "../offline/playerProfile";
 
 export interface AuthState {
   readonly initializing: boolean;
@@ -55,6 +56,10 @@ export interface AuthActions {
   signInGoogle: () => Promise<void>;
   signInGuest: () => Promise<void>; // anonymous; requires Anonymous provider enabled
   linkGuestWithEmail: (email: string, password: string) => Promise<void>; // guest -> permanent, SAME uid
+  /** Guest -> permanent Google account, SAME uid (progress, friends and stats are kept). */
+  linkGuestWithGoogle: () => Promise<void>;
+  /** Re-read the Firebase user after linking so `isGuest` and providers refresh. */
+  refreshAuthState: () => Promise<void>;
   signOut: () => Promise<void>;
   /** Request notification permission + refresh FCM token. */
   registerForRemoteNotifications: () => Promise<string | null>;
@@ -63,6 +68,25 @@ export interface AuthActions {
 }
 
 const AuthContext = createContext<(AuthState & AuthActions) | null>(null);
+
+/** Thrown when the player closes the native Google sheet (not an error). */
+class GoogleCancelled extends Error {}
+
+/** Native Google sheet -> Google ID token (shared by sign-in and guest linking). */
+async function requestGoogleIdToken(): Promise<string> {
+  const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+  GoogleSignin.configure(
+    webClientId
+      ? { webClientId, offlineAccess: true }
+      : { offlineAccess: true },
+  );
+  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  const resp = await GoogleSignin.signIn();
+  if (resp.type !== "success") throw new GoogleCancelled("cancelled");
+  const idToken = resp.data.idToken;
+  if (!idToken) throw new Error("Google sign-in returned no idToken");
+  return idToken;
+}
 
 export function AuthProvider({
   children,
@@ -115,6 +139,9 @@ export function AuthProvider({
       GameSession.authenticate(token);
       await GameSession.waitForAuth(8000);
       wsConnected = true;
+      // Hello may have raced the profile setup; re-hello with the stored name.
+      const profile = await loadPlayerProfile();
+      if (profile) GameSession.authenticate(token, profile.name);
     } catch (err) {
       wsConnected = false;
       console.warn(
@@ -216,23 +243,16 @@ export function AuthProvider({
         );
       },
       signInGoogle: async () => {
-        const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
-        GoogleSignin.configure(
-          webClientId
-            ? { webClientId, offlineAccess: true }
-            : { offlineAccess: true },
-        );
-        await GoogleSignin.hasPlayServices({
-          showPlayServicesUpdateDialog: true,
-        });
-        const resp = await GoogleSignin.signIn();
-        if (resp.type !== "success") return; // cancelled
-        const idToken = resp.data.idToken;
-        if (!idToken) throw new Error("Google sign-in returned no idToken");
-        await signInWithCredential(
-          auth,
-          GoogleAuthProvider.credential(idToken),
-        );
+        try {
+          const idToken = await requestGoogleIdToken();
+          await signInWithCredential(
+            auth,
+            GoogleAuthProvider.credential(idToken),
+          );
+        } catch (err) {
+          if (err instanceof GoogleCancelled) return; // user closed the sheet
+          throw err;
+        }
       },
       signInGuest: async () => {
         await signInAnonymously(auth);
@@ -244,6 +264,26 @@ export function AuthProvider({
           current,
           EmailAuthProvider.credential(email, password),
         ); // preserves uid
+      },
+      linkGuestWithGoogle: async () => {
+        const current = auth.currentUser;
+        if (!current) throw new Error("no current user to link");
+        const idToken = await requestGoogleIdToken();
+        await linkWithCredential(
+          current,
+          GoogleAuthProvider.credential(idToken),
+        ); // preserves uid
+      },
+      refreshAuthState: async () => {
+        const current = auth.currentUser;
+        if (current) await current.reload();
+        const refreshed = auth.currentUser;
+        setState((s) => ({
+          ...s,
+          initializing: false,
+          user: refreshed,
+          isGuest: refreshed?.isAnonymous ?? false,
+        }));
       },
       signOut: async () => {
         await signOut(auth);

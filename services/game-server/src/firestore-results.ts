@@ -76,13 +76,17 @@ export class FirestoreResults {
     return written;
   }
 
-  /** Append match to user's match history subcollection (one doc per participant). */
+  /**
+   * Append match to user's match history subcollection (one doc per participant).
+   * `forfeited` marks a leaver's row: they finish last and the row counts as a loss.
+   */
   async recordMatchHistory(
     matchId: string,
     uid: string,
     seat: number,
     placement: number,
     completedAt: number,
+    forfeited = false,
   ): Promise<void> {
     const db = this.db;
     const historyRef = db
@@ -96,6 +100,7 @@ export class FirestoreResults {
       seat,
       placement,
       completedAt,
+      forfeited,
     });
   }
 }

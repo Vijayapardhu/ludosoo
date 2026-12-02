@@ -6,12 +6,18 @@ Firebase = identity + durable data + presence + trusted workflows, **NOT live ga
 `uid`, `displayName`, `avatarId|null`, `createdAt`, `lastSeenAt`, `accountStatus` (`ACTIVE`/`DISABLED`/`DELETED`), `schemaVersion`.
 - read own; create own; update only `displayName`/`avatarId`/`lastSeenAt`; can't change `uid`/`accountStatus`; **delete=false** (account deletion via trusted server; policy TBD). FR-AUTH-04/05/06. No private fields. 
 
-## `friendRequests/{requestId}`
-`senderUid`, `receiverUid`, `status` (`PENDING`/`ACCEPTED`/`REJECTED`...), `createdAt`, `updatedAt`, `schemaVersion`.
-- participants read; create own `PENDING` (`senderUid==auth`, `sender!=receiver`); accept/reject/remove server-only. 
+## `friendRequests/{FROM}_{TO}` (ADR-0014)
+`fromUid`, `toUid`, `status` (`PENDING`/`ACCEPTED`/`DECLINED`), `createdAt`, `updatedAt`, `schemaVersion`.
+- participants read; **all writes server-trusted** (`services/game-server/src/friends-service.ts`); a client can neither create nor accept a request directly.
 
-## `friendships/{relationshipId}`
-`participantUids`, `createdAt`, `status`, `schemaVersion`. participants read; writes server. (Sprint 7.1.)
+## `friendships/{A}_{B}` (sorted uids; ADR-0014)
+`members: [uid, uid]`, `createdAt`, `schemaVersion`. participants read; writes server-only. Mutual pending requests auto-accept into a friendship.
+
+## `friendCodes/{CODE}` (ADR-0014)
+`uid`, `createdAt`. Code = 6 chars from `2-9A-HJ-NP-Z`. **No client read or write** (prevents enumeration); the server resolves a code to a uid when creating a request. `users/{uid}` also carries the owner's `friendCode` (owner read only).
+
+## Friend presence (ADR-0014)
+Presence is **connection-derived**: `playing` (live socket holding a room) > `online` (live socket) > `offline`. The server republishes `friend.state` to a user's friends on connect and on last-socket close; RTDB presence is not used for friendships.
 
 ## `rooms/{roomId}` (SRS §9.1; non-sensitive)
 `hostUid`, `mode`, `playerLimit`, `rulesetVersion`, `status` (`WAITING`/`STARTING`/`IN_PROGRESS`/`COMPLETED`/`CANCELLED`/`EXPIRED`), `createdAt`, `expiresAt`, `memberUids`, `schemaVersion`, non-sensitive metadata. **No secret credentials; join code/invitation opaque id (not secret key)** FR-FRIEND-04. member read; **no client write**; private-room authorization server. 

@@ -498,7 +498,7 @@ export function tokenPoint(
     );
     return slot?.pos ?? board.slots[seat * 4]?.pos ?? { x: 0, y: 0 };
   }
-  if (progress < board.trackLength) {
+  if (progress < board.trackLength - 1) {
     const cell =
       board.cells.find(
         (c) =>
@@ -507,16 +507,32 @@ export function tokenPoint(
       ) ?? null;
     if (cell) return cell.pos;
   }
-  const lane = progress - board.trackLength;
-  if (lane >= 0 && lane < board.homeLength) {
-    const cell = board.cells.find(
-      (c) =>
-        c.kind === "home" &&
-        c.seat === seat &&
-        c.index === -1 &&
-        c.key === `h${seat}-${lane}`,
-    );
-    if (cell) return cell.pos;
+  /* The last track step turns into the middle of the coloured arm (the inner
+     line) instead of first stepping onto the cell before the start square.
+     That shifts the lane by one, so the final home step (progress
+     trackLength+homeLength-1) has no cell of its own: continue one cell past
+     the last lane cell, towards the centre, so it never overlaps the cell
+     before it. */
+  const lane = progress - (board.trackLength - 1);
+  if (lane >= 0 && progress < board.trackLength + board.homeLength) {
+    const cells = board.cells
+      .filter((c) => c.kind === "home" && c.seat === seat && c.index === -1)
+      .sort(
+        (a, b) => Number(a.key.split("-")[1]) - Number(b.key.split("-")[1]),
+      );
+    if (lane < cells.length) {
+      const cell = cells[lane];
+      if (cell) return cell.pos;
+    } else if (cells.length >= 2) {
+      const last = cells[cells.length - 1]!.pos;
+      const prev = cells[cells.length - 2]!.pos;
+      /* half a cell past the last lane cell: clear of it, still short of the
+         finished gather at the centre */
+      return {
+        x: last.x + (last.x - prev.x) * 0.5,
+        y: last.y + (last.y - prev.y) * 0.5,
+      };
+    }
   }
   // finished: gather around the centre per seat
   if (board.center.kind === "hub") {

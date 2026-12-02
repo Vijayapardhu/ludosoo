@@ -4,6 +4,36 @@ Per master prompt §7. Statuses: `NOT STARTED` / `IN PROGRESS` / `BLOCKED` / `IM
 
 ---
 
+## 2026-12-02 - Home-lane entry, active-only dice, symmetric panel gaps
+
+- **Status:** `IMPLEMENTED` (device-verified on emulator-5554; nothing committed).
+- **Scope (owner):** token turns into the middle of the coloured arm three steps after the entry star instead of first stepping onto the cell before its start square; the dice are shown only on the active player's panel; the gap between the player panels and the board is equal above and below.
+- **Mobile:** `game/boardGeom.ts` `tokenPoint` maps the last track step (and the final home step) onto the inner lane so the route runs `… (0.5,8.5) → (0.5,7.5) → (1.5,7.5) …` with no detour through the before-start cell; `components/game/PlayerCard.tsx` renders the die only for the active seat (departed seats keep the `LEFT` label); `PassNPlayGame.tsx` and `GameScreen.tsx` size the board from a two-pass solve so `bottomPanelGap === boardGap`.
+- **Board boxes:** coloured home lanes were one solid bar with no cell separation; each lane box now has a white outline (`LudoBoard.tsx`), classic and radial layouts.
+- **Evidence:** UIAutomator showed exactly one `Roll dice` node (active panel, top-left `12,468 → 372,684`) and a plain `Player panel` for the inactive seat (`798,1998 → 1158,2214`); measured gaps 84 px above and 84 px below the board frame, both panels 360 px wide. `tokenPoint` trace printed 48→(1.5,8.5), 50→(0.5,7.5), 51→(1.5,7.5), 56→(5.5,7.5). Gates: prettier, mobile typecheck (0), mobile tests 28/28, root lint/typecheck green. No production deploy.
+
+---
+
+## 2026-12-02 - Custom dialogs and top-anchored game banners
+
+- **Status:** `IMPLEMENTED` (device-verified custom dialog; banner builds and gates green; nothing committed).
+- **Scope (owner):** replace system dialogs with an in-app custom dialog; game alerts become non-blocking top-anchored banners, not dialogs. Persistent turn instructions stay in the board footer — the banner carries alerts only (capture, token home, no legal move, errors).
+- **Mobile:** new `components/ui/GameDialog.tsx` (animated bottom sheet, backdrop/back dismissal, themed actions) and `components/ui/TopBanner.tsx` (slide-in banner under the top app bar, tone colours, tap to dismiss, pointer-events box-none). `App.tsx` invite and exit prompts use `GameDialog`; `GameScreen.tsx` and `PassNPlayGame.tsx` route event/error text to `TopBanner`.
+- **Evidence:** embedded dual-ABI build from C:\ludo installed on emulator-5554; a live friend invite rendered the custom sheet with in-app `ViewGroup` + `Button` nodes (`Charlie invited you`, `Later`, `Join`) — no `android.app.AlertDialog`. Gates: prettier, mobile typecheck, root lint, mobile tests 28/28. No production deploy.
+
+---
+
+## 2026-12-02 - Settings + Notifications pages, FCM push, invite-join fix
+
+- **Status:** `IMPLEMENTED` (device-verified on emulator-5554; nothing committed).
+- **Scope (owner):** clicking Join in a match notification must stop re-offering Join and dismiss the row; wire FCM notifications; move Settings and Notifications to the right of the Home top bar with a proper cog icon.
+- **Mobile:** `settings/` preferences module (sound/haptics/alerts persisted and applied by `game/sound.ts`), rewritten `SettingsScreen.tsx` and `NotificationsScreen.tsx` over the shared inbox store, App routes and startup subscription, FCM token registration + foreground push subscription (`notifications/push.ts`, `index.ts`), invite rows resolved on join.
+- **Bug fixed:** the invite Join handler is registered in a mount effect; on first render `AppInner` returns the splash early, so a `const joinOnlineRoom` arrow was still undefined when the dialog fired. It is now a hoisted function declaration and joins the room.
+- **Server:** `push-service.ts` sends FCM via Firebase Admin from the trusted game server; `client.hello` token registration; friend request / accepted / match invite pushes; send failures never block gameplay.
+- **Evidence:** live Charlie invite (`tmp/invite-live.mjs`) delivered to the device; Join opened the 2-player board (Charlie/Pardhu, no React Native exception); Notifications inbox shows both invites as `JOINED - see you on the board` with no Join button. Prettier, mobile typecheck, lint, and all tests green.
+
+---
+
 ## 2026-11-29 · Phase 0 · Sprint 0.1 — Resolve gameplay & product decisions
 
 - **Status:** `IN PROGRESS`
@@ -433,7 +463,8 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 - **DECISIONS.md** updated: design-reference redesign entry; FRIENDS tile superseded by the gold hero.
 ### Premium game screen (Pass N Play) - 2026-12-01
 
-- **Problem:** the premium game screen was authored with eact-native-svg; on this RN 0.88/Fabric build SVG shapes paint nothing, so the board area rendered black and no tokens/dice were visible on device.
+- **Problem:** the premium game screen was authored with 
+eact-native-svg; on this RN 0.88/Fabric build SVG shapes paint nothing, so the board area rendered black and no tokens/dice were visible on device.
 - **Fix (engine untouched):** visual layer rebuilt with plain views + xpo-linear-gradient.
   - src/components/game/LudoBoardPlate.tsx - metallic frame, four gradient territory bases (white bays with 4 slots each), 52 track cells with drawn safe-square sparkles, 5-cell colour home lanes, four-quadrant centre home with gold hub, specular sheen.
   - src/components/game/Token.tsx - glossy 3D dome token (ground shadow, metallic rim, dome shading, speculars, legal/selected rings), pruned to views only; hitSlop 12.
@@ -445,3 +476,24 @@ Sprint 0.1 close-out after owner answers on open questions (ADR-0002 extended ge
 pm run typecheck -w @ludo/mobile, 
 pm run lint, prettier clean. Emulator Medium_Phone_API_36: board renders (territories/lanes/centre/tokens/dice/panels), dice tap rolls, Choose a token -> token leaves base onto its start square, turn advances (Player 1->2->3->4), no FATAL/TypeError in logcat. Screenshot: C:\ludo\game_premium.png.
 - **Still open:** the remaining screens (Home/Friends/Profile/Lobby) keep their existing artboard design; the premium navy treatment is applied to the game surface only. Native xpo run:android still fails at bundling in this environment (Metro serves the JS bundle; app verified with the installed dev APK).
+
+---
+
+## 2026-12-01 - Friends system (codes, requests, presence, match invites)
+
+- **Status:** IMPLEMENTED - code + tests green; no device verification yet, nothing committed.
+- **Scope (owner):** complete friends setup, friend code on the profile, manage friends, invitations, matching, match invites, friendship requests - wired end to end.
+- **Durable data (Firestore, Admin-only writes; ADR-0014):** users/{uid}.friendCode (6 chars 2-9A-HJ-NP-Z), friendCodes/{CODE} (closed to clients, no enumeration), friendRequests/{FROM}_{TO}, friendships/{A}_{B} with members [uid, uid].
+- **Server (services/game-server):** friends-service.ts handles sync/request/respond/remove/invite; mutual pending requests auto-accept; presence is connection-derived (playing > online > offline) and republished to friends on connect and last-socket close; invites require the inviter to be seated in that room and the pair to be friends; client.hello carries the local display name/avatar so the server creates/refreshes the public profile; friend.state / friend.result / friend.invited added to the protocol (additive, ludo-ws/1).
+- **Mobile:** FriendsScreen rewritten as live data (code + share, add by code, accept/decline, sent requests, presence, invite, remove); ProfileScreen shows the real name and the server-issued friend code with share + Manage Friends; LobbyScreen lists friends with INVITE; App.tsx shows the invite Join/Later dialog, creates a 4-seat room when none exists, and persists name/avatar in offline/playerProfile.ts.
+- **Tests:** friends.test.ts (code normalize/generate); friends.emulator.test.ts (code issue, unknown/self/duplicate guards, request -> accept, mutual auto-accept, decline, symmetric removal); rules test for friendships/friendRequests participant read + no client write + closed friendCodes.
+- **Commands:** npm run typecheck, npm run typecheck -w @ludo/mobile, npm run lint, npm test (green), npm run test:emulators (5 files, 18 tests passed).
+- **Still open:** device verification of the friends screens; live end-to-end runtime needs Firestore credentials or the emulator; no production deploy.
+## 2026-12-02 - Home-lane last step fix + free server deploy (Oracle VM)
+
+- **Status:** IMPLEMENTED - gates green; device-verified on emulator-5554; nothing committed.
+- **Bug:** the coloured home lane is shifted by one (the last shared-track step renders on `h0`), so the final home step (`progress === trackLength + homeLength - 1`) clamped onto the previous cell. A token that looked one step from home was two steps away, so a roll of 2 appeared to take two. `tokenPoint` now continues half a cell past the last lane cell towards the centre; 2/4/5/6/8-player boards map every step `trackLength - 1 .. totalDistance` to a distinct point (new regression test).
+- **Server deploy (owner-directed, free tier):** Oracle Cloud Always Free VM 129.225.71.179 (Ubuntu 20.04, Node 20). Previous foodiehub staging stack removed at owner request (no backup): service/unit, app dirs, nginx site + certs, Postgres purged. LudoSoo now at `/opt/ludo` (workspaces config/protocol/game-engine/firebase/game-server), systemd `ludo-game-server` (active, /health ok), secrets `/opt/ludo/secrets/firebase-admin.json` (600), nginx TLS reverse proxy with WebSocket upgrade, Let's Encrypt cert. Endpoint `wss://129-225-71-179.sslip.io/ws`; `api.ludo.vijayapardhu.tech` awaits a Cloudflare A record.
+- **Fix found while deploying:** `dotenv` was imported by services/game-server but never declared - added to its dependencies.
+- **Mobile:** `EXPO_PUBLIC_GAME_SERVER_URL` now points at the public wss endpoint; the device showed "Online service connected" and a 2-player quick match (room 784642) with a peer.
+- **Gates:** prettier, root typecheck, root lint, npm test -w @ludo/mobile 29/29.

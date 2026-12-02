@@ -160,4 +160,53 @@ describe("firestore.rules deny-default + boundaries", () => {
         .update({ status: "IN_PROGRESS" }),
     ); // server only
   });
+
+  it("friends: participants read; clients cannot write or enumerate codes", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await ctx
+        .firestore()
+        .collection("friendships")
+        .doc([ALICE, BOB].sort().join("_"))
+        .set({ members: [ALICE, BOB] });
+      await ctx
+        .firestore()
+        .collection("friendRequests")
+        .doc(`${ALICE}_${BOB}`)
+        .set({ fromUid: ALICE, toUid: BOB, status: "PENDING" });
+      await ctx
+        .firestore()
+        .collection("friendCodes")
+        .doc("ABC234")
+        .set({ uid: ALICE });
+    });
+
+    const relationshipId = [ALICE, BOB].sort().join("_");
+    await assertSucceeds(
+      authed(ALICE).collection("friendships").doc(relationshipId).get(),
+    );
+    await assertFails(
+      authed("eve").collection("friendships").doc(relationshipId).get(),
+    );
+    await assertFails(
+      authed(ALICE)
+        .collection("friendships")
+        .doc("alice_eve")
+        .set({ members: [ALICE, "eve"] }),
+    ); // server only
+    await assertSucceeds(
+      authed(BOB).collection("friendRequests").doc(`${ALICE}_${BOB}`).get(),
+    );
+    await assertFails(
+      authed(ALICE)
+        .collection("friendRequests")
+        .doc(`${ALICE}_${BOB}`)
+        .set({ fromUid: ALICE, toUid: BOB, status: "PENDING" }),
+    ); // requests are server-trusted
+    await assertFails(
+      authed(ALICE).collection("friendCodes").doc("ABC234").get(),
+    );
+    await assertFails(
+      authed(ALICE).collection("friendCodes").doc("XYZ234").set({ uid: ALICE }),
+    );
+  });
 });

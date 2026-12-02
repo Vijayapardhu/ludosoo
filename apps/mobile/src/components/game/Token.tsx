@@ -17,6 +17,7 @@ import Svg, {
 import Animated, {
   Easing,
   cancelAnimation,
+  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -25,6 +26,16 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+
+/** Marching dash ring drawn around a token that can move (black/white, no accent colour). */
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const DASH_ON = 0.16;
+const DASH_OFF = 0.12;
+const DASH_PERIOD = DASH_ON + DASH_OFF;
+/** Fits inside one board square (viewBox unit = one cell) and hugs the token base. */
+const DASH_RADIUS = 0.33;
+/** Thick ring, not a hairline. */
+const DASH_WIDTH = 0.12;
 
 export type SeatColor =
   "red" | "green" | "yellow" | "blue" | "purple" | "orange";
@@ -201,6 +212,30 @@ function TokenImpl({
   const pinStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: bob.value + lift }, { scale: pop.value }],
   }));
+
+  /* Dashed marker: black and white dashes march around the base while a move is offered. */
+  const dash = useSharedValue(0);
+  useEffect(() => {
+    cancelAnimation(dash);
+    if (movable && !reduce) {
+      dash.value = 0;
+      dash.value = withRepeat(
+        withTiming(DASH_PERIOD * 3, {
+          duration: 1500,
+          easing: Easing.linear,
+        }),
+        -1,
+        false,
+      );
+    }
+  }, [movable, reduce, dash]);
+
+  const blackDashProps = useAnimatedProps(() => ({
+    strokeDashoffset: -dash.value,
+  }));
+  const whiteDashProps = useAnimatedProps(() => ({
+    strokeDashoffset: -dash.value + DASH_PERIOD / 2,
+  }));
   const slop = Math.max(0, (44 - Math.min(width, height)) / 2);
   const label = `${color} token${movable ? ", can move" : ""}${count > 1 ? `, stack of ${count}` : ""}`;
 
@@ -224,18 +259,32 @@ function TokenImpl({
           <G>
             <Ellipse
               cy={0.04}
-              rx={0.68}
-              ry={0.33}
-              fill="#FFD34D"
-              opacity={0.35}
+              rx={DASH_RADIUS + 0.02}
+              ry={(DASH_RADIUS + 0.02) * 0.86}
+              fill="#000"
+              opacity={0.18}
             />
-            <Ellipse
+            <AnimatedCircle
+              animatedProps={blackDashProps}
+              cx={0}
               cy={0.04}
-              rx={0.6}
-              ry={0.28}
+              r={DASH_RADIUS}
               fill="none"
-              stroke="#FFD34D"
-              strokeWidth={0.1}
+              stroke="#10131A"
+              strokeWidth={DASH_WIDTH}
+              strokeLinecap="butt"
+              strokeDasharray={`${DASH_ON} ${DASH_OFF}`}
+            />
+            <AnimatedCircle
+              animatedProps={whiteDashProps}
+              cx={0}
+              cy={0.04}
+              r={DASH_RADIUS}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth={DASH_WIDTH}
+              strokeLinecap="butt"
+              strokeDasharray={`${DASH_ON} ${DASH_OFF}`}
             />
           </G>
         )}

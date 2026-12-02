@@ -22,20 +22,21 @@ service cloud.firestore {
       allow delete: if false; // account deletion via trusted server (retention/account-deletion policy TBD; ADR)
     }
 
-    // --- friendRequests/{id}: participants only; creation minimal; status changes via trusted server.
+    // --- friendRequests/{from}_{to}: participants read; ALL writes via trusted server.
     match /friendRequests/{requestId} {
-      allow read: if signedIn() && (request.auth.uid == resource.data.senderUid || request.auth.uid == resource.data.receiverUid);
-      allow create: if signedIn()
-        && request.resource.data.senderUid == request.auth.uid
-        && request.resource.data.senderUid != request.resource.data.receiverUid
-        && request.resource.data.status == 'PENDING';
-      allow update, delete: if false; // accept/reject/remove via trusted server
+      allow read: if signedIn() && (request.auth.uid == resource.data.fromUid || request.auth.uid == resource.data.toUid);
+      allow write: if false; // request/accept/decline are server-trusted workflows
     }
 
-    // --- friendships/{id}: participants read; writes via trusted server.
+    // --- friendships/{a}_{b}: participants read; writes via trusted server.
     match /friendships/{relationshipId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.participantUids;
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
       allow write: if false;
+    }
+
+    // --- friendCodes/{CODE}: lookup table for share codes; never client-readable (no enumeration).
+    match /friendCodes/{code} {
+      allow read, write: if false;
     }
 
     // --- rooms/{roomId}: members read; all writes via trusted server (room lifecycle; private auth). No secret credentials in doc.

@@ -30,9 +30,9 @@ type Options = {
   onDone?: () => void;
 };
 
-const STEP_MS = 130;
-const SETTLE_MS = 200;
-const CAPTURE_HOLD_MS = 160;
+const STEP_MS = 120;
+const SETTLE_MS = 180;
+const CAPTURE_HOLD_MS = 120;
 const CAPTURE_RETURN_MIN_MS = 300;
 const CAPTURE_RETURN_MAX_MS = 850;
 const CAPTURE_RETURN_MS_PER_CELL = 14;
@@ -98,7 +98,7 @@ export function useMoveAnimation(options: Options) {
       });
 
       if (fromProgress < 0 && toProgress >= 0) {
-        await wait(STEP_MS);
+        await wait(Math.round(STEP_MS * 0.6));
         if (!still()) return;
         patch(tokenId, {
           progress: 0,
@@ -108,8 +108,10 @@ export function useMoveAnimation(options: Options) {
         optionRef.current.onStep?.(0, seat, "move");
       } else {
         for (let p = fromProgress + 1; p <= toProgress; p++) {
-          await wait(STEP_MS);
-          if (!still()) return;
+          if (p > fromProgress + 1) {
+            await wait(STEP_MS);
+            if (!still()) return;
+          }
           patch(tokenId, {
             progress: p,
             stepDuration: STEP_MS,

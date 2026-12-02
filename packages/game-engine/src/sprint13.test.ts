@@ -13,6 +13,7 @@ import {
   CLASSIC_V1,
   EXTENDED_6P_V1,
   EXTENDED_8P_V1,
+  RULESETS,
   safeSquares,
 } from "./ruleset.js";
 import { serializeMatch } from "./serialize.js";
@@ -102,6 +103,44 @@ describe("capture", () => {
     ); // captured to base
     expect(m.value.players.find((p) => p.seat === 0)?.tokens[0]?.progress).toBe(
       4,
+    );
+    expect(m.value.turn).toMatchObject({ seat: 0, phase: "ROLL", roll: null });
+  });
+
+  it("every ruleset awards the capture bonus (owner rule)", () => {
+    for (const ruleset of Object.values(RULESETS)) {
+      expect(ruleset.extraTurn.onCapture).toBe(true);
+    }
+  });
+
+  it("capture on an extended board also keeps the seat for another roll", () => {
+    const s = extended("extended-6p-v1", 6);
+    const withOpp: MatchState = {
+      ...s,
+      turn: { seat: 0, phase: "MOVE", consecutiveSixes: 0, roll: 4 },
+      players: s.players.map((p) => {
+        if (p.seat === 0)
+          return {
+            ...p,
+            tokens: p.tokens.map((t, i) =>
+              i === 0 ? { ...t, progress: 0 } : t,
+            ),
+          };
+        if (p.seat === 1)
+          return {
+            ...p,
+            tokens: p.tokens.map((t, i) =>
+              i === 0 ? { ...t, progress: (4 - 13 + 78) % 78 } : t,
+            ),
+          }; // seat1 start=13, so progress 69 shares square 4
+        return p;
+      }),
+    };
+    const m = applyMove(withOpp, { type: "MOVE", seat: 0, tokenId: 0 });
+    expect(m.ok).toBe(true);
+    if (!m.ok) return;
+    expect(m.value.players.find((p) => p.seat === 1)?.tokens[0]?.progress).toBe(
+      BASE_PROGRESS,
     );
     expect(m.value.turn).toMatchObject({ seat: 0, phase: "ROLL", roll: null });
   });
@@ -225,14 +264,35 @@ describe("home-path + finishing + win + full-standings", () => {
 });
 
 describe("forfeit", () => {
-  it("forfeited removed; match completes when remaining finish; forfeited ranked last", () => {
-    let s = classic(2);
-    // seat1 forfeits
+  it("last player standing wins immediately; forfeited ranked last", () => {
+    const s = classic(2);
+    // seat1 forfeits in a 1v1 — the remaining player wins at once.
     const f = applyForfeit(s, 1);
     expect(f.ok).toBe(true);
     if (!f.ok) return;
+    expect(f.value.players.find((p) => p.seat === 1)?.forfeited).toBe(true);
+    expect(f.value.status).toBe("COMPLETED");
+    expect(finalStandings(f.value)).toEqual([0, 1]);
+  });
+
+  it("3 players: leaver last, the other two keep playing", () => {
+    const s = classic(3);
+    const f = applyForfeit(s, 2);
+    if (!f.ok) throw new Error("forfeit");
+    expect(f.value.status).toBe("IN_PROGRESS");
+    expect(finalStandings(f.value).at(-1)).toBe(2);
+
+    const g = applyForfeit(f.value, 1);
+    if (!g.ok) throw new Error("forfeit");
+    expect(g.value.status).toBe("COMPLETED");
+    expect(finalStandings(g.value)).toEqual([0, 1, 2]);
+  });
+
+  it("forfeited removed; match completes when remaining finish; forfeited ranked last", () => {
+    let s = classic(3);
+    const f = applyForfeit(s, 2);
+    if (!f.ok) throw new Error("forfeit");
     s = f.value;
-    expect(s.players.find((p) => p.seat === 1)?.forfeited).toBe(true);
     // seat0 finishes all
     const rolled: MatchState = {
       ...s,
@@ -251,8 +311,9 @@ describe("forfeit", () => {
     const m = applyMove(rolled, { type: "MOVE", seat: 0, tokenId: 3 });
     expect(m.ok).toBe(true);
     if (!m.ok) return;
-    expect(m.value.status).toBe("COMPLETED");
-    expect(finalStandings(m.value)).toEqual([0, 1]); // seat0 first, forfeited seat1 last
+    // seat1 still has to finish (full standings), so the match goes on.
+    expect(m.value.status).toBe("IN_PROGRESS");
+    expect(finalStandings(m.value)).toEqual([0, 1, 2]);
   });
 
   it("cannot forfeit twice / unknown", () => {

@@ -15,6 +15,8 @@ import { Dice } from "./Dice";
 export const DICE_ROLL_DURATION_MS = 1200;
 
 export type PlayerCardProps = {
+  /** Seat/player name shown inside the panel (online matches). */
+  name?: string;
   color: string;
   active: boolean;
   diceValue: number | null;
@@ -43,6 +45,7 @@ function PawnGlyph({ size }: { size: number }): React.ReactElement {
 
 /** Compact player marker and shared six-face die. */
 export function PlayerCard({
+  name,
   color,
   active,
   diceValue,
@@ -86,6 +89,23 @@ export function PlayerCard({
     opacity: shouldPulse ? 0.2 + borderPulse.value * 0.62 : 0,
   }));
 
+  const nameLabel =
+    name && name.trim().length > 0 ? (
+      <Text
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        style={[
+          styles.nameLabel,
+          {
+            fontSize: 11 * scale,
+            textAlign: mirrored ? "right" : "left",
+          },
+        ]}
+      >
+        {name.trim()}
+      </Text>
+    ) : null;
+
   const avatar = (
     <View
       style={[
@@ -116,13 +136,14 @@ export function PlayerCard({
           size={diceSize}
           active={active && !departed}
           rolling={rolling}
-          value={active && !departed ? (diceValue ?? 1) : null}
+          value={active && !departed ? diceValue : null}
           onPress={canRoll ? onDicePress : undefined}
           onSettled={active ? onDiceSettled : undefined}
         />
       )}
     </View>
   );
+  const showDice = active || departed;
 
   return (
     <Pressable
@@ -143,12 +164,12 @@ export function PlayerCard({
       ]}
       accessibilityLabel={
         departed
-          ? "Player has left the match"
+          ? `${name ?? "Player"} has left the match`
           : canRoll
-            ? "Roll dice"
+            ? `Roll dice${name ? ` for ${name}` : ""}`
             : active && diceValue
-              ? `Player panel, last roll ${diceValue}`
-              : "Player panel"
+              ? `${name ?? "Player"} panel, last roll ${diceValue}`
+              : `${name ?? "Player"} panel`
       }
       accessibilityRole="button"
       accessibilityState={{ disabled: !canRoll || !onDicePress }}
@@ -167,13 +188,15 @@ export function PlayerCard({
       />
       {mirrored ? (
         <>
-          {dice}
+          {showDice ? dice : null}
+          {nameLabel}
           {avatar}
         </>
       ) : (
         <>
           {avatar}
-          {dice}
+          {nameLabel}
+          {showDice ? dice : null}
         </>
       )}
     </Pressable>
@@ -203,6 +226,14 @@ const styles = StyleSheet.create({
   avatar: {
     alignItems: "center",
     justifyContent: "center",
+  },
+  nameLabel: {
+    flexGrow: 0,
+    flexShrink: 0,
+    maxWidth: "46%",
+    fontFamily: "Nunito_800ExtraBold",
+    color: "#FFFFFF",
+    letterSpacing: 0.2,
   },
   diceStage: {
     alignItems: "center",

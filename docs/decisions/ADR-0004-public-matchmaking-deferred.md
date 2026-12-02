@@ -1,6 +1,6 @@
-# ADR-0004 — Public matchmaking deferred to Phase 7
+# ADR-0004 — Public matchmaking originally deferred to Phase 7
 
-**Date:** 2026-11-29 · **Status:** Approved (owner, Sprint 0.1)
+**Date:** 2026-11-29 · **Status:** Superseded by ADR-0013 (owner approval, 2026-12-01)
 
 ## Context & problem
 SRS FR-MATCH-01..04 "should support quick-play matchmaking"; Sprint 0.1 task "Decide whether public matchmaking is part of the first release." 

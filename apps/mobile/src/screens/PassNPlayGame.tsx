@@ -38,9 +38,10 @@ import {
   DICE_ROLL_DURATION_MS,
   PlayerCard,
 } from "../components/game/PlayerCard";
-import { buildBoard, tokenPoint } from "../game/boardGeom";
+import { buildBoard, tokenPoint, type BoardGeometry } from "../game/boardGeom";
 import { haptic, playSfx, setSoundEnabled } from "../game/sound";
 import { useMoveAnimation, type CaptureInput } from "../game/useMoveAnimation";
+import { TopBanner } from "../components/ui/TopBanner";
 import {
   defaultSaveId,
   saveGame,
@@ -71,6 +72,18 @@ type Props = {
   initialState?: MatchState;
   onExit: () => void;
 };
+
+/** True when `progress` lands the seat's token on a star (safe) track square. */
+function landsOnStar(
+  board: BoardGeometry,
+  seat: number,
+  progress: number,
+): boolean {
+  if (progress < 0 || progress >= board.trackLength) return false;
+  const index = (board.starts[seat] + progress) % board.trackLength;
+  const cell = board.cells.find((c) => c.kind !== "home" && c.index === index);
+  return cell?.kind === "track" && cell.safe === true;
+}
 
 /** Card rows: seats 0..topCount above the board, the rest below (right side mirrored). */
 function cardRows(count: number): { top: number[]; bottom: number[] } {
@@ -153,6 +166,8 @@ export function PassNPlayGame({
   const pendingForfeitSeat = useRef<number | null>(null);
   const winPlayed = useRef(false);
   const lastSeat = useRef<number | null>(null);
+  const starLanding = useRef(false);
+  const captureBonus = useRef(false);
 
   const { width, height } = useWindowDimensions();
 
@@ -162,7 +177,10 @@ export function PassNPlayGame({
   const currentSeat = state?.turn.seat ?? 0;
   const phase = state?.turn.phase ?? "ROLL";
   const finished = state ? state.status !== "IN_PROGRESS" : false;
-  const onDiceSettled = useCallback(() => haptic("diceLand"), []);
+  const onDiceSettled = useCallback(() => {
+    playSfx("diceLand");
+    haptic("diceLand");
+  }, []);
   const palette =
     seatColors && seatColors.length > 0 ? seatColors : PLAYER_COLORS;
 
@@ -173,37 +191,38 @@ export function PassNPlayGame({
   const topControlsH = 44 * s;
   const panelH = 72 * s;
   const gap = 6 * s;
-  const bottomPanelGap = 2 * s;
-  const turnH = 42 * s;
   const cardMargin = 4 * s;
   const topBarY = safeTop;
   const layoutTop = topBarY + topControlsH + gap;
 
   /* Reserve every fixed element first; the square board uses only the space
-     left by both the usable width and the vertical gameplay stack. */
-  const reservedH =
-    safeTop +
-    safeBottom +
-    topControlsH +
-    2 * panelH +
-    turnH +
-    gap +
-    bottomPanelGap;
+     left by both the usable width and the vertical gameplay stack. The panel
+     gap above and below the board must match, so solve it in two passes. */
+  const reservedBase = safeTop + safeBottom + topControlsH + 2 * panelH;
   const maxByWidth = Math.max(0, width - 2 * cardMargin);
-  const maxByHeight = Math.max(0, height - reservedH);
-  const boardSize = Math.min(maxByWidth, maxByHeight);
+  let boardSize = Math.min(
+    maxByWidth,
+    Math.max(0, height - reservedBase - 2 * gap),
+  );
+  let pxPerUnit = boardSize / board.units;
+  let cellPx = board.cell * pxPerUnit;
+  /* A pin standing on the top row rises past the board edge; keep that
+     headroom free so the cards are never covered. */
+  let boardGap = Math.max(gap, 1.1 * cellPx);
+  boardSize = Math.min(
+    maxByWidth,
+    Math.max(0, height - reservedBase - 2 * boardGap),
+  );
+  pxPerUnit = boardSize / board.units;
+  cellPx = board.cell * pxPerUnit;
+  boardGap = Math.max(gap, 1.1 * cellPx);
   const boardLeft = (width - boardSize) / 2;
   const frameBorder = 1.4 * s;
-  const pxPerUnit = boardSize / board.units;
-  const cellPx = board.cell * pxPerUnit;
   const cardWidth = (playerCount === 4 ? 138 : 120) * s;
   const cardGap = gap;
-  /* A pin standing on the top row rises past the board edge; keep that
-     headroom free so the top cards are never covered. */
-  const boardGap = Math.max(gap, 1.1 * cellPx);
+  const bottomPanelGap = boardGap;
 
-  const clusterHeight =
-    2 * panelH + boardSize + turnH + boardGap + bottomPanelGap;
+  const clusterHeight = 2 * panelH + boardSize + boardGap + bottomPanelGap;
   const freeVerticalSpace = Math.max(
     0,
     height - safeBottom - layoutTop - clusterHeight,
@@ -211,7 +230,7 @@ export function PassNPlayGame({
   const clusterTop = layoutTop + freeVerticalSpace / 2;
   const cardsTopY = clusterTop;
   const boardY = cardsTopY + panelH + boardGap;
-  const cardsBottomY = boardY + boardSize + turnH + bottomPanelGap;
+  const cardsBottomY = boardY + boardSize + bottomPanelGap;
 
   const addBurst = useCallback(
     (seat: number, progress: number, color: string, strength?: number) => {
@@ -265,7 +284,7 @@ export function PassNPlayGame({
       haptic("medium");
     },
     onHomeArrival: () => {
-      playSfx("turn");
+      playSfx("home");
       haptic("success");
     },
     onDone: () => {
@@ -274,13 +293,29 @@ export function PassNPlayGame({
       pendingMoveState.current = null;
       pendingForfeitSeat.current = null;
       setStepHighlight(null);
+      if (starLanding.current) {
+        starLanding.current = false;
+        playSfx("star");
+        haptic("light");
+      }
       if (completedState && leavingSeat !== null) {
         forfeitSeat(completedState, leavingSeat);
       } else if (completedState) {
         setState(completedState);
       }
       setSelectedId(null);
-      if (leavingSeat === null) setBanner(null);
+      if (leavingSeat !== null) return;
+      if (captureBonus.current) {
+        captureBonus.current = false;
+        setBanner("Captured — roll again!");
+        if (bannerTimer.current) clearTimeout(bannerTimer.current);
+        bannerTimer.current = setTimeout(() => {
+          setBanner(null);
+          bannerTimer.current = null;
+        }, 1600);
+        return;
+      }
+      setBanner(null);
     },
   });
 
@@ -390,10 +425,14 @@ export function PassNPlayGame({
       if (passed) {
         setResultHoldSeat(seat);
         setBanner("No legal move — passing turn soon");
+        if (bannerTimer.current) clearTimeout(bannerTimer.current);
+        bannerTimer.current = setTimeout(() => {
+          setBanner(null);
+          bannerTimer.current = null;
+        }, 2200);
         if (resultHoldTimer.current) clearTimeout(resultHoldTimer.current);
         resultHoldTimer.current = setTimeout(() => {
           setResultHoldSeat(null);
-          setBanner(null);
           resultHoldTimer.current = null;
         }, 900);
       }
@@ -437,6 +476,15 @@ export function PassNPlayGame({
       }
 
       const reachedHome = toProgress >= totalDistance;
+      starLanding.current =
+        captures.length === 0 &&
+        !reachedHome &&
+        landsOnStar(board, seat, toProgress);
+      captureBonus.current =
+        captures.length > 0 &&
+        after.status === "IN_PROGRESS" &&
+        after.turn.seat === seat &&
+        after.turn.phase === "ROLL";
 
       if (fromProgress >= 0) {
         addBurst(
@@ -471,7 +519,16 @@ export function PassNPlayGame({
         reachedHome,
       });
     },
-    [state, animating, totalDistance, palette, players, addBurst, runMove],
+    [
+      state,
+      animating,
+      totalDistance,
+      palette,
+      players,
+      addBurst,
+      runMove,
+      board,
+    ],
   );
 
   const handleTokenPress = useCallback(
@@ -480,11 +537,43 @@ export function PassNPlayGame({
       const tokenId = Number(id.split("-")[1]);
       if (!Number.isFinite(tokenId)) return;
       setSelectedId(id);
+      playSfx("pickup");
       haptic("selection");
       doMove(tokenId);
     },
     [legalIds, animating, doMove],
   );
+
+  /* Only one token can move: pick it automatically instead of waiting for a tap. */
+  const autoPickedKey = useRef<string | null>(null);
+  const autoPickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!state || moves.length !== 1) return;
+    if (animating || rollingSeat !== null || resultHoldSeat !== null) return;
+    if (pendingMoveState.current) return;
+    const key = `${state.matchSequence}:${currentSeat}:${moves[0]}`;
+    if (autoPickedKey.current === key) return;
+    autoPickedKey.current = key;
+    if (autoPickTimer.current) clearTimeout(autoPickTimer.current);
+    autoPickTimer.current = setTimeout(() => {
+      autoPickTimer.current = null;
+      handleTokenPress(`${currentSeat}-${moves[0]}`);
+    }, 420);
+    return () => {
+      if (autoPickTimer.current) {
+        clearTimeout(autoPickTimer.current);
+        autoPickTimer.current = null;
+      }
+    };
+  }, [
+    state,
+    moves,
+    animating,
+    rollingSeat,
+    resultHoldSeat,
+    currentSeat,
+    handleTokenPress,
+  ]);
 
   const openSavePanel = useCallback(() => {
     if (animating || rollingSeat !== null || resultHoldSeat !== null) return;
@@ -563,15 +652,19 @@ export function PassNPlayGame({
     (_, seat) => palette[seat % palette.length],
   );
   const visibleTurnSeat = resultHoldSeat ?? rollingSeat ?? currentSeat;
-  const visibleTurnName =
-    players[visibleTurnSeat] ?? `Player ${visibleTurnSeat + 1}`;
-  const renderCard = (seat: number, index: number, rowLength: number) => {
+  const renderCard = (
+    seat: number,
+    index: number,
+    rowLength: number,
+    forceMirror = false,
+  ) => {
     if (seat >= playerCount) return <View key={seat} style={{ flex: 1 }} />;
     const departed =
       state.players.find((player) => player.seat === seat)?.forfeited === true;
     const visibleSeat = visibleTurnSeat;
     const active = seat === visibleSeat && !finished && !departed;
-    const mirrored = rowLength > 1 && index >= Math.ceil(rowLength / 2);
+    const mirrored =
+      forceMirror || (rowLength > 1 && index >= Math.ceil(rowLength / 2));
     return (
       <PlayerCard
         key={seat}
@@ -603,38 +696,25 @@ export function PassNPlayGame({
     );
   };
 
-  const instruction = finished
-    ? "Game over"
-    : resultHoldSeat !== null
-      ? "Turn passing…"
-      : animating
-        ? "Moving…"
-        : rollingSeat !== null
-          ? "Rolling…"
-          : phase === "MOVE"
-            ? moves.length > 0
-              ? "Tap a glowing token to move"
-              : "No legal move"
-            : "Tap the dice";
-
-  const rolledSuffix =
-    lastDiceValue !== null &&
-    rollingSeat === null &&
-    resultHoldSeat === null &&
-    !finished &&
-    !animating
-      ? ` · rolled ${lastDiceValue}`
-      : "";
-
-  const statusLine = banner
-    ? banner
-    : finished
-      ? "Game over"
-      : `${visibleTurnName}'s turn · ${instruction}${rolledSuffix}`;
+  const bannerTone =
+    banner && /Captured|home!/.test(banner)
+      ? "success"
+      : banner && banner.startsWith("No legal")
+        ? "warn"
+        : banner && banner.includes("left the match")
+          ? "warn"
+          : "info";
 
   return (
     <GameBackground>
       <View style={[styles.root, { paddingTop: StatusBar.currentHeight ?? 0 }]}>
+        <TopBanner
+          message={banner}
+          tone={bannerTone}
+          top={topBarY + topControlsH + gap}
+          onDismiss={() => setBanner(null)}
+          scale={s}
+        />
         {/* top bar: menu · mode pill · sound */}
         <View
           style={[styles.topBar, { top: topBarY, left: 16 * s, right: 16 * s }]}
@@ -709,7 +789,7 @@ export function PassNPlayGame({
               top: boardY - frameBorder,
               left: boardLeft - frameBorder,
               width: boardSize + frameBorder * 2,
-              height: boardSize + turnH + frameBorder * 2,
+              height: boardSize + frameBorder * 2,
               borderWidth: frameBorder,
               borderRadius: 10 * s,
               borderColor: "#DDBB59",
@@ -754,39 +834,6 @@ export function PassNPlayGame({
               }
             />
           </View>
-
-          {/* integrated turn/dice strip: same frame as the board */}
-          <View
-            style={[
-              styles.boardFooter,
-              {
-                height: turnH,
-                borderTopWidth: 1.5 * s,
-                paddingHorizontal: 14 * s,
-                borderBottomLeftRadius: 8 * s,
-                borderBottomRightRadius: 8 * s,
-              },
-            ]}
-            pointerEvents="none"
-          >
-            <View
-              style={[
-                styles.turnDot,
-                {
-                  width: 10 * s,
-                  height: 10 * s,
-                  borderRadius: 5 * s,
-                  backgroundColor: palette[currentSeat % palette.length],
-                },
-              ]}
-            />
-            <Text
-              style={[styles.toastText, { fontSize: 15 * s }]}
-              numberOfLines={1}
-            >
-              {statusLine}
-            </Text>
-          </View>
         </View>
 
         {/* token layer: outside the clipped frame so edge pins are never cut */}
@@ -822,12 +869,20 @@ export function PassNPlayGame({
               left: boardLeft,
               right: width - boardLeft - boardSize,
               gap: cardGap,
-              justifyContent: "space-between",
+              justifyContent:
+                playerCount === 2 && rows.bottom.length === 1
+                  ? "flex-end"
+                  : "space-between",
             },
           ]}
         >
           {rows.bottom.map((seat, i) =>
-            renderCard(seat, i, rows.bottom.length),
+            renderCard(
+              seat,
+              i,
+              rows.bottom.length,
+              playerCount === 2 && rows.bottom.length === 1,
+            ),
           )}
         </View>
 
@@ -1065,6 +1120,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
+    /* above the board token layer (zIndex 40) so tokens never paint on the menu */
+    zIndex: 120,
+    elevation: 24,
   },
   overlayBackdrop: {
     position: "absolute",

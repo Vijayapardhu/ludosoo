@@ -23,7 +23,7 @@
 
 ## 3–10. Rules (same as `classic-v1`)
 
-Entry roll 6; extra turn on six; 3-sixes rule; exact finish; capture all opponents on non-safe shared square; own stacking; safe squares; home lane private; turn order seat order; timeout/disconnect = `classic-v1` §9; win = all 4 finished; match-end/placement = inherit approved `classic-v1` choice (ADR-0005); deterministic replay; versioned config.
+Entry roll 6; extra turn on six and on capture (owner rule: a capture always earns another roll); 3-sixes rule; exact finish; capture all opponents on non-safe shared square; own stacking; safe squares; home lane private; turn order seat order; timeout/disconnect = `classic-v1` §9; win = all 4 finished; match-end/placement = inherit approved `classic-v1` choice (ADR-0005); deterministic replay; versioned config.
 
 ## 11. Approval
 

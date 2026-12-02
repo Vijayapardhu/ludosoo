@@ -1,6 +1,6 @@
 /**
  * Sprint 3 — authoritative room manager.
- * - Private rooms only (matchmaking deferred Phase 7).
+ * - Private code rooms and exact-size public quick-match use the same authoritative room.
  * - Firebase-verified uid → seat; engine applies actions; sequence + msgId dedup.
  * - Turn timers: ruleset.turnTimeoutMs (30s) → auto-play first legal move or skip.
  * - Reconnect grace: ruleset.reconnectGraceMs (60s) before auto-skip eligible.
@@ -11,7 +11,9 @@ import {
   applyMove,
   applyRoll,
   applySkip,
+  applyForfeit,
   createMatch,
+  finalStandings,
   legalMoves,
   type EngineAction,
   type EngineResult,
@@ -20,7 +22,7 @@ import {
   type Ruleset,
   type RulesetId,
 } from "@ludo/game-engine";
-import type { MatchEvent } from "./protocol.js";
+import type { MatchEvent, RoomPlayer } from "./protocol.js";
 import { matchSnapshots } from "./snapshot.js";
 
 export interface RoomMember {
@@ -28,6 +30,7 @@ export interface RoomMember {
   /** WebSocket send function (may be replaced on reconnect). */
   send: (data: string) => void;
   readonly seat: number;
+  readonly displayName: string;
   readonly connectedAt: number;
   lastSeenAt: number;
   connected: boolean;
@@ -49,7 +52,10 @@ interface RoomInternal {
   matchState: MatchState;
   readonly members: Map<string, RoomMember>; // uid → member
   readonly seatToUid: Map<number, string>;
+  /** Seat → display name; kept after a member leaves so standings can be named. */
+  readonly seatNames: Map<number, string>;
   readonly createdAt: number;
+  started: boolean;
   readonly processedMsgIds: Set<string>; // dedup (in-memory; durable Sprint 3.2)
   timer: TurnTimer;
 }
@@ -58,6 +64,7 @@ interface CreateRoomInput {
   readonly rulesetId: string;
   readonly playerCount: number;
   readonly creatorUid: string;
+  readonly creatorName: string;
   readonly creatorSend: (data: string) => void;
 }
 
@@ -106,14 +113,21 @@ export class RoomManager {
       matchState,
       members: new Map(),
       seatToUid: new Map(),
+      seatNames: new Map(),
       createdAt: Date.now(),
+      started: false,
       processedMsgIds: new Set(),
       timer,
     };
 
-    this.addMember(room, input.creatorUid, input.creatorSend, 0);
+    this.addMember(
+      room,
+      input.creatorUid,
+      input.creatorSend,
+      0,
+      input.creatorName,
+    );
     this.rooms.set(roomId, room);
-    this.startTurnTimer(room);
 
     return {
       type: "room.created",
@@ -127,23 +141,40 @@ export class RoomManager {
     uid: string,
     send: (data: string) => void,
     seat: number,
+    displayName: string,
   ): void {
     room.members.set(uid, {
       uid,
       send,
       seat,
+      displayName,
       connectedAt: Date.now(),
       lastSeenAt: Date.now(),
       connected: true,
       disconnectTimerId: null,
     });
     room.seatToUid.set(seat, uid);
+    room.seatNames.set(seat, displayName);
+  }
+
+  /** Seat occupants for labels, ordered by seat; names survive a leave. */
+  players(roomId: string): RoomPlayer[] {
+    const room = this.rooms.get(roomId);
+    if (!room) return [];
+    return Array.from(room.seatNames.entries())
+      .map(([seat, displayName]) => ({
+        seat,
+        displayName,
+        connected: room.seatToUid.has(seat),
+      }))
+      .sort((a, b) => a.seat - b.seat);
   }
 
   joinRoom(
     roomId: string,
     uid: string,
     send: (data: string) => void,
+    displayName = "Player",
   ): RoomJoined | { ok: false; error: string } {
     const room = this.rooms.get(roomId);
     if (!room) return { ok: false, error: "room_not_found" };
@@ -152,8 +183,11 @@ export class RoomManager {
       return { ok: false, error: "room_full" };
     if (room.members.has(uid)) return { ok: false, error: "already_in_room" };
 
-    const seat = room.members.size;
-    this.addMember(room, uid, send, seat);
+    const seat = Array.from({ length: maxPlayers }, (_, index) => index).find(
+      (index) => !room.seatToUid.has(index),
+    );
+    if (seat === undefined) return { ok: false, error: "room_full" };
+    this.addMember(room, uid, send, seat, displayName);
     // Replace placeholder with the real uid so match state reflects occupied seat.
     const placeholder = `__placeholder_${seat}__`;
     if (room.matchState.players.some((p) => p.id === placeholder)) {
@@ -164,30 +198,90 @@ export class RoomManager {
         ),
       };
     }
+    if (room.members.size === maxPlayers) {
+      room.started = true;
+      this.startTurnTimer(room);
+    }
     return {
       type: "room.joined",
       roomId,
       seat,
       state: room.matchState,
+      players: this.players(roomId),
     };
   }
 
-  leaveRoom(roomId: string, uid: string): void {
+  hasMember(uid: string): boolean {
+    return Array.from(this.rooms.values()).some((room) =>
+      room.members.has(uid),
+    );
+  }
+
+  leaveRoom(
+    roomId: string,
+    uid: string,
+  ): { state: MatchState; seat: number; events: MatchEvent[] } | null {
     const room = this.rooms.get(roomId);
-    if (!room) return;
+    const member = room?.members.get(uid);
+    if (!room || !member) return null;
+
+    const events: MatchEvent[] = [];
+    if (room.started && room.matchState.status === "IN_PROGRESS") {
+      const result = applyForfeit(room.matchState, member.seat);
+      if (result.ok) {
+        room.matchState = {
+          ...result.value,
+          matchSequence: result.value.matchSequence + 1,
+        };
+        this.stopTimer(room);
+        if (room.matchState.status === "IN_PROGRESS") this.startTurnTimer(room);
+        events.push({
+          type: "match.event",
+          roomId: room.roomId,
+          event:
+            room.matchState.status === "COMPLETED"
+              ? {
+                  kind: "match.end",
+                  standings: finalStandings(room.matchState),
+                }
+              : {
+                  kind: "turn.start",
+                  seat: room.matchState.turn.seat,
+                  deadlineMs: Date.now() + room.timer.timeoutMs,
+                },
+        });
+        void matchSnapshots.saveSnapshot(
+          room.roomId,
+          room.matchState,
+          room.matchState.matchSequence,
+        );
+      }
+    }
+
     this.removeMember(room, uid);
+    return { state: room.matchState, seat: member.seat, events };
   }
 
   getRoomState(
     roomId: string,
     uid: string,
   ):
-    | { type: "room.state"; roomId: string; state: MatchState }
+    | {
+        type: "room.state";
+        roomId: string;
+        state: MatchState;
+        players: RoomPlayer[];
+      }
     | { ok: false; error: string } {
     const room = this.rooms.get(roomId);
     if (!room) return { ok: false, error: "room_not_found" };
     if (!room.members.has(uid)) return { ok: false, error: "not_in_room" };
-    return { type: "room.state", roomId, state: room.matchState };
+    return {
+      type: "room.state",
+      roomId,
+      state: room.matchState,
+      players: this.players(roomId),
+    };
   }
 
   /**
@@ -199,7 +293,12 @@ export class RoomManager {
     uid: string,
     send: (data: string) => void,
   ):
-    | { type: "room.state"; roomId: string; state: MatchState }
+    | {
+        type: "room.state";
+        roomId: string;
+        state: MatchState;
+        players: RoomPlayer[];
+      }
     | { ok: false; error: string } {
     const room = this.rooms.get(roomId);
     if (!room) return { ok: false, error: "room_not_found" };
@@ -213,7 +312,12 @@ export class RoomManager {
       clearTimeout(member.disconnectTimerId);
       member.disconnectTimerId = null;
     }
-    return { type: "room.state", roomId, state: room.matchState };
+    return {
+      type: "room.state",
+      roomId,
+      state: room.matchState,
+      players: this.players(roomId),
+    };
   }
 
   /**
@@ -241,7 +345,9 @@ export class RoomManager {
       matchState,
       members: new Map(),
       seatToUid: new Map(),
+      seatNames: new Map(),
       createdAt: Date.now(),
+      started: true,
       processedMsgIds: new Set(),
       timer,
     };
@@ -313,7 +419,22 @@ export class RoomManager {
         }
       }
     }
+    const waiting = !room.started;
     this.removeMember(room, uid);
+    if (waiting && room.members.size > 0) {
+      const message = JSON.stringify({
+        v: "ludo-ws/1",
+        msgId: `room-state-${Date.now()}`,
+        ts: Date.now(),
+        payload: {
+          type: "room.state",
+          roomId: room.roomId,
+          state: room.matchState,
+          players: this.players(room.roomId),
+        },
+      });
+      room.members.forEach((member) => member.send(message));
+    }
   }
 
   private removeMember(room: RoomInternal, uid: string): void {
@@ -322,6 +443,15 @@ export class RoomManager {
     if (m.disconnectTimerId) clearTimeout(m.disconnectTimerId);
     room.members.delete(uid);
     room.seatToUid.delete(m.seat);
+    if (!room.started) {
+      const placeholder = `__placeholder_${m.seat}__`;
+      room.matchState = {
+        ...room.matchState,
+        players: room.matchState.players.map((player) =>
+          player.seat === m.seat ? { ...player, id: placeholder } : player,
+        ),
+      };
+    }
     if (room.members.size === 0) {
       this.stopTimer(room);
       this.rooms.delete(room.roomId);
@@ -330,6 +460,7 @@ export class RoomManager {
 
   private startTurnTimer(room: RoomInternal): void {
     this.stopTimer(room);
+    if (!room.started || room.matchState.status !== "IN_PROGRESS") return;
     const seat = room.matchState.turn.seat;
     const uid = room.seatToUid.get(seat);
     if (!uid) return;
@@ -351,6 +482,30 @@ export class RoomManager {
     this.startTurnTimer(room);
   }
 
+  /**
+   * Server-initiated transitions (turn timer auto-play) must publish the full
+   * authoritative snapshot; otherwise clients keep a stale matchSequence and
+   * their next action is rejected as stale.
+   */
+  private pushState(room: RoomInternal): void {
+    const payload = {
+      type: "room.state" as const,
+      roomId: room.roomId,
+      state: room.matchState,
+      players: this.players(room.roomId),
+    };
+    room.members.forEach((member) => {
+      member.send(
+        JSON.stringify({
+          v: "ludo-ws/1",
+          msgId: `state_${room.roomId}_${room.matchState.matchSequence}`,
+          ts: Date.now(),
+          payload,
+        }),
+      );
+    });
+  }
+
   private stopTimer(room: RoomInternal): void {
     if (room.timer.timerId) clearTimeout(room.timer.timerId);
     if (room.timer.graceTimerId) clearTimeout(room.timer.graceTimerId);
@@ -367,6 +522,7 @@ export class RoomManager {
     const player = room.matchState.players.find((p) => p.seat === seat);
     if (!player || player.forfeited) {
       const { events } = this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      this.pushState(room);
       for (const ev of events) {
         room.members.forEach((member) => {
           member.send(
@@ -401,6 +557,7 @@ export class RoomManager {
       );
       if (result.result.ok && result.result.state) {
         room.matchState = result.result.state;
+        this.pushState(room);
         if (room.matchState.turn.phase === "MOVE") {
           setTimeout(
             () => void this.autoMoveFirstLegal(room, seat),
@@ -420,6 +577,7 @@ export class RoomManager {
     const roll = room.matchState.turn.roll;
     if (roll === null) {
       const { events } = this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      this.pushState(room);
       for (const ev of events) {
         room.members.forEach((member) => {
           member.send(
@@ -437,6 +595,7 @@ export class RoomManager {
     const moves = legalMoves(room.matchState, seat, roll);
     if (moves.length === 0) {
       const { events } = this.skipTurn(room, seat, "NO_LEGAL_MOVE");
+      this.pushState(room);
       for (const ev of events) {
         room.members.forEach((member) => {
           member.send(
@@ -468,6 +627,7 @@ export class RoomManager {
     );
     if (result.result.ok && result.result.state) {
       room.matchState = result.result.state;
+      this.pushState(room);
       // Match completed - events already emitted by applyAction
     }
   }
@@ -527,6 +687,11 @@ export class RoomManager {
         result: { ok: false, error: { code: "not_in_room", message: "" } },
         events: [],
       };
+    if (!room.started)
+      return {
+        result: { ok: false, error: { code: "room_not_ready", message: "" } },
+        events: [],
+      };
 
     // Transport-level dedup: reject duplicate msgId.
     if (room.processedMsgIds.has(msgId)) {
@@ -552,6 +717,7 @@ export class RoomManager {
             code: "stale_sequence",
             message: `seq ${action.seq} != ${room.matchState.matchSequence}`,
           },
+          state: room.matchState,
         },
         events: [],
       };
@@ -561,7 +727,11 @@ export class RoomManager {
     const seat = member.seat;
     if (room.matchState.turn.seat !== seat) {
       return {
-        result: { ok: false, error: { code: "not_your_turn", message: "" } },
+        result: {
+          ok: false,
+          error: { code: "not_your_turn", message: "" },
+          state: room.matchState,
+        },
         events: [],
       };
     }
@@ -630,7 +800,7 @@ export class RoomManager {
       events.push({
         type: "match.event",
         roomId,
-        event: { kind: "match.end", standings: newState.placements },
+        event: { kind: "match.end", standings: finalStandings(newState) },
       });
     } else if (newState.turn.seat !== seat) {
       events.push({
@@ -665,4 +835,5 @@ export interface RoomJoined {
   readonly roomId: string;
   readonly seat: number;
   readonly state: MatchState;
+  readonly players: RoomPlayer[];
 }

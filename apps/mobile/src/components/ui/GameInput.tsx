@@ -1,5 +1,6 @@
 import React from "react";
 import { View, TextInput, TextInputProps } from "react-native";
+import type { StyleProp, ViewStyle } from "react-native";
 import { palette } from "../../theme";
 
 type Props = TextInputProps & {
@@ -7,6 +8,8 @@ type Props = TextInputProps & {
   scale?: number;
   invalid?: boolean;
   rightSlot?: React.ReactNode;
+  /** Style for the pill container (e.g. `flex: 1` inside a row). */
+  containerStyle?: StyleProp<ViewStyle>;
 };
 
 /**
@@ -17,6 +20,7 @@ export function GameInput({
   scale = 1,
   invalid = false,
   rightSlot,
+  containerStyle,
   style,
   placeholderTextColor,
   ...rest
@@ -24,17 +28,20 @@ export function GameInput({
   const S = (n: number) => n * scale;
   return (
     <View
-      style={{
-        height: S(48),
-        borderRadius: S(12),
-        backgroundColor: "#F4F7FF",
-        borderWidth: S(3),
-        borderColor: invalid ? palette.dangerBorder : palette.gold,
-        flexDirection: "row",
-        alignItems: "center",
-        paddingHorizontal: S(12),
-        gap: S(10),
-      }}
+      style={[
+        {
+          height: S(48),
+          borderRadius: S(12),
+          backgroundColor: "#F4F7FF",
+          borderWidth: S(3),
+          borderColor: invalid ? palette.dangerBorder : palette.gold,
+          flexDirection: "row",
+          alignItems: "center",
+          paddingHorizontal: S(12),
+          gap: S(10),
+        },
+        containerStyle,
+      ]}
     >
       <TextInput
         {...rest}

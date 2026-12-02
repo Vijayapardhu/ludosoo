@@ -329,12 +329,15 @@ function MovingToken({
   const x = useSharedValue(left);
   const y = useSharedValue(top);
   const route = useSharedValue(0);
+  const hop = useSharedValue(0);
 
   useEffect(() => {
     if (stepKind === "capture" && stepDuration > 0 && routePoints.length > 1) {
       cancelAnimation(x);
       cancelAnimation(y);
       cancelAnimation(route);
+      cancelAnimation(hop);
+      hop.value = 0;
       route.value = 0;
       route.value = withTiming(routePoints.length - 1, {
         duration: stepDuration,
@@ -342,9 +345,14 @@ function MovingToken({
       });
     } else if (stepDuration > 0) {
       cancelAnimation(route);
+      hop.value = 0;
+      hop.value = withTiming(1, {
+        duration: stepDuration,
+        easing: Easing.linear,
+      });
       const config = {
         duration: stepDuration,
-        easing: Easing.out(Easing.cubic),
+        easing: Easing.linear,
       };
       x.value = withTiming(left, config);
       y.value = withTiming(top, config);
@@ -352,6 +360,8 @@ function MovingToken({
       cancelAnimation(route);
       cancelAnimation(x);
       cancelAnimation(y);
+      cancelAnimation(hop);
+      hop.value = 0;
       x.value = left;
       y.value = top;
     }
@@ -359,6 +369,7 @@ function MovingToken({
       cancelAnimation(route);
       cancelAnimation(x);
       cancelAnimation(y);
+      cancelAnimation(hop);
     };
   }, [
     left,
@@ -370,6 +381,7 @@ function MovingToken({
     x,
     y,
     route,
+    hop,
   ]);
 
   const positionStyle = useAnimatedStyle(() => {
@@ -390,9 +402,14 @@ function MovingToken({
         ],
       };
     }
+    const arc = Math.sin(Math.PI * hop.value);
     return {
       opacity: 1,
-      transform: [{ translateX: x.value }, { translateY: y.value }],
+      transform: [
+        { translateX: x.value },
+        { translateY: y.value - arc * cell * 0.12 },
+        { scale: 1 + arc * 0.025 },
+      ],
     };
   });
 
@@ -668,20 +685,44 @@ export function LudoBoard({
               const y = Math.min(...ys);
               const horizontal = new Set(ys).size === 1;
               return (
-                <Rect
-                  key={"lane-" + arm.seat}
-                  x={x}
-                  y={y}
-                  width={horizontal ? cells.length : 1}
-                  height={horizontal ? 1 : cells.length}
-                  fill={color}
-                />
+                <React.Fragment key={"lane-" + arm.seat}>
+                  <Rect
+                    x={x}
+                    y={y}
+                    width={horizontal ? cells.length : 1}
+                    height={horizontal ? 1 : cells.length}
+                    fill={color}
+                  />
+                  {/* individual boxes stay readable on the colour */}
+                  {cells.map((c) =>
+                    c.grid ? (
+                      <Rect
+                        key={"lane-cell-" + c.key}
+                        x={c.grid.x}
+                        y={c.grid.y}
+                        width={1}
+                        height={1}
+                        fill="none"
+                        stroke="#FFFFFF"
+                        strokeOpacity={0.78}
+                        strokeWidth={0.062}
+                      />
+                    ) : null,
+                  )}
+                </React.Fragment>
               );
             }
             return (
               <React.Fragment key={"lane-" + arm.seat}>
                 {cells.map((c) => (
-                  <Polygon key={c.key} points={cellQuad(c)} fill={color} />
+                  <Polygon
+                    key={c.key}
+                    points={cellQuad(c)}
+                    fill={color}
+                    stroke="#FFFFFF"
+                    strokeOpacity={0.78}
+                    strokeWidth={0.4}
+                  />
                 ))}
               </React.Fragment>
             );
@@ -931,6 +972,7 @@ export function LudoBoard({
             : yard.nameAt.x * px;
           const cy = insideYard ? yard.nameAt.y * px : yard.nameAt.y * px;
           const label = names[yard.seat] ?? `P${yard.seat + 1}`;
+          if (!label) return null;
           if (!insideYard) {
             return (
               <View

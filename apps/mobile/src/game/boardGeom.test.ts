@@ -92,7 +92,7 @@ describe("buildBoard(4) — classic 15x15", () => {
         (cell) => cell.kind === "start" && cell.seat === seat,
       );
       expect(tokenPoint(board, seat, 0, 0)).toEqual(start?.pos);
-      for (let progress = 0; progress < board.trackLength; progress++) {
+      for (let progress = 0; progress < board.trackLength - 1; progress++) {
         const index = (board.starts[seat] + progress) % board.trackLength;
         const cell = board.cells.find(
           (candidate) => candidate.kind !== "home" && candidate.index === index,
@@ -106,9 +106,9 @@ describe("buildBoard(4) — classic 15x15", () => {
             candidate.seat === seat &&
             candidate.key === `h${seat}-${lane}`,
         );
-        expect(tokenPoint(board, seat, board.trackLength + lane, 0)).toEqual(
-          cell?.pos,
-        );
+        expect(
+          tokenPoint(board, seat, board.trackLength - 1 + lane, 0),
+        ).toEqual(cell?.pos);
       }
     }
   });
@@ -118,15 +118,32 @@ describe("buildBoard(4) — classic 15x15", () => {
       const laneStart = board.arms.find((arm) => arm.seat === seat)
         ?.homeCells[0];
       const ringStart = tokenPoint(board, seat, 0, 0);
-      expect(tokenPoint(board, seat, board.trackLength - 1, 0)).not.toEqual(
-        ringStart,
+      expect(tokenPoint(board, seat, board.trackLength - 2, 0)).not.toEqual(
+        laneStart?.pos,
       );
-      expect(tokenPoint(board, seat, board.trackLength, 0)).toEqual(
+      expect(tokenPoint(board, seat, board.trackLength - 1, 0)).toEqual(
         laneStart?.pos,
       );
       expect(tokenPoint(board, seat, board.trackLength, 0)).not.toEqual(
         ringStart,
       );
+    }
+  });
+
+  it("gives every home step its own point (no overlap at the end)", () => {
+    for (let n = 2; n <= 6; n++) {
+      const b = buildBoard(n);
+      for (let seat = 0; seat < n; seat++) {
+        const points: string[] = [];
+        for (
+          let progress = b.trackLength - 1;
+          progress <= b.trackLength + b.homeLength;
+          progress++
+        ) {
+          points.push(JSON.stringify(tokenPoint(b, seat, progress, 0)));
+        }
+        expect(new Set(points).size).toBe(points.length);
+      }
     }
   });
 
@@ -181,7 +198,7 @@ describe.each([5, 6])("buildBoard(%i) — radial", (n) => {
         board.cells.find((cell) => cell.kind === "start" && cell.seat === seat)
           ?.pos,
       );
-      for (let progress = 0; progress < board.trackLength; progress++) {
+      for (let progress = 0; progress < board.trackLength - 1; progress++) {
         const routeIndex = (board.starts[seat] + progress) % board.trackLength;
         expect(tokenPoint(board, seat, progress, 0)).toEqual(
           board.cells.find(
@@ -190,7 +207,9 @@ describe.each([5, 6])("buildBoard(%i) — radial", (n) => {
         );
       }
       for (let lane = 0; lane < HOME_LENGTH; lane++) {
-        expect(tokenPoint(board, seat, board.trackLength + lane, 0)).toEqual(
+        expect(
+          tokenPoint(board, seat, board.trackLength - 1 + lane, 0),
+        ).toEqual(
           board.cells.find((cell) => cell.key === `h${seat}-${lane}`)?.pos,
         );
       }

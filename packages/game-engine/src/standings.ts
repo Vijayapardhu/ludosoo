@@ -17,9 +17,14 @@ export function recordFinish(state: MatchState, seat: number): MatchState {
   return { ...state, placements };
 }
 
-/** full-standings: match ends when every non-forfeited seat has finished all tokens. */
+/**
+ * full-standings: match ends when every non-forfeited seat has finished all
+ * tokens, or when at most one non-forfeited seat is still active (everyone
+ * else left) — the remaining player takes 1st and the match ends immediately.
+ */
 export function isMatchComplete(state: MatchState): boolean {
   const active = state.players.filter((p) => !p.forfeited);
+  if (active.length <= 1) return true;
   return active.every((p) => playerFinished(state, p.seat));
 }
 

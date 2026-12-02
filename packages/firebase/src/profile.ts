@@ -20,6 +20,7 @@ export interface UserProfile {
   readonly createdAt: string | null; // ISO from Firestore timestamp
   readonly lastSeenAt: string | null;
   readonly accountStatus: AccountStatus;
+  readonly friendCode: string | null;
   readonly schemaVersion: number;
 }
 
@@ -145,6 +146,10 @@ function readProfile(uid: string, data: Record<string, unknown>): UserProfile {
     createdAt: ts(data["createdAt"]),
     lastSeenAt: ts(data["lastSeenAt"]),
     accountStatus: (data["accountStatus"] as AccountStatus) ?? "ACTIVE",
+    friendCode:
+      typeof data["friendCode"] === "string"
+        ? (data["friendCode"] as string)
+        : null,
     schemaVersion:
       typeof data["schemaVersion"] === "number"
         ? (data["schemaVersion"] as number)

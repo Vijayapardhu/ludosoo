@@ -85,7 +85,7 @@ function extended(
     startSquares: starts,
     starSquares: stars,
     entryRoll: 6,
-    extraTurn: { onSix: true, onCapture: false, onEntry: true },
+    extraTurn: { onSix: true, onCapture: true, onEntry: true }, // owner rule: every capture earns another roll
     threeSixesNoMove: true,
     exactFinish: true,
     matchEndMode: "full-standings",

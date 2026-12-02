@@ -5,7 +5,7 @@ Sprint 0.1 status. (SRS §14 "Decisions Required Before Implementation" + Sprint
 ## Resolved Sprint 0.1
 - Classic-v1 baseline — **approved** (ADR-0001); exact finish — **approved**.
 - Disconnect/reconnect policy — **approved** 60s grace + auto-play + skip + forfeit-on-leave (ADR-0003).
-- Public matchmaking — **deferred Phase 7; private rooms first** (ADR-0004).
+- Public matchmaking — **approved for implementation with private rooms** by owner 2026-12-01; exact-size queues 2/4/5/6 (ADR-0013). Team play remains deferred pending approved team rules.
 - Stack/boundaries — **approved plan followed** (ADR-0007); framework/hosting deferred.
 - Source markdown cleanup + truncation — **approved** (ADR-0008).
 - Initial perf targets — **adopt SRS suggested** (ADR-0006).
@@ -16,7 +16,7 @@ Sprint 0.1 status. (SRS §14 "Decisions Required Before Implementation" + Sprint
 - **Match end & placement** APPROVED `full-standings` (ADR-0005); forfeit→last (documented interpretation).
 - **Star safe-square offset +8** CONFIRMED.
 - **Turn timeout** CONFIRMED `turnTimeoutMs=30000` + `reconnectGraceMs=60000` + auto-play + skip (ADR-0003).
-- **Sprint 7.1 truncation** LEAVE NOTED; no invented tail (ADR-0008); matchmaking deferred Phase 7.
+- **Sprint 7.1 source truncation** remains noted; no missing Agile-plan text is invented (ADR-0008). Public matchmaking was separately approved for this implementation in ADR-0013.
 - **Data retention & account-deletion** DEFER to Sprint 2 (owner); tracked below.
 
 ## Unresolved (non-blocking for engine; needs input before later phases)

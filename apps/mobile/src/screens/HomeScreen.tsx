@@ -33,7 +33,7 @@ type Mode = { key: ModeKey; label: string; desc: string };
 
 const ONLINE_MODES: ReadonlyArray<Mode> = [
   { key: "online", label: "ONLINE", desc: "2 · 4 · 5 · 6 players" },
-  { key: "team", label: "TEAM UP", desc: "2 friends + 2 online, or 4 friends" },
+  { key: "team", label: "TEAM UP", desc: "Coming soon" },
 ];
 
 const OFFLINE_MODES: ReadonlyArray<Mode> = [
@@ -107,10 +107,13 @@ function ModeIcon({ mode, size }: { mode: ModeKey; size: number }) {
 }
 
 type Props = {
+  onQuickMatch?: () => void;
   onCreateRoom?: (rulesetId: string, playerCount: number) => void;
   onJoinRoom?: (roomId: string) => void;
   onProfile?: () => void;
   onSettings?: () => void;
+  onNotifications?: () => void;
+  unreadNotifications?: number;
   onFriends?: () => void;
   onPassNPlay?: (
     mode: "quick" | "teamup",
@@ -122,10 +125,13 @@ type Props = {
 };
 
 export function HomeScreen({
+  onQuickMatch,
   onCreateRoom,
   onJoinRoom,
   onProfile,
   onSettings,
+  onNotifications,
+  unreadNotifications = 0,
   onFriends,
   onPassNPlay,
   displayName,
@@ -197,7 +203,17 @@ export function HomeScreen({
   };
 
   const onCreate = () => {
-    void onCreateRoom?.("classic-v1", playerCount);
+    if (teamUp) {
+      showToast("Team rooms are not available yet", "info");
+      return;
+    }
+    const rulesetId =
+      playerCount <= 4
+        ? "classic-v1"
+        : playerCount === 5
+          ? "extended-5p-on-6p"
+          : "extended-6p-v1";
+    void onCreateRoom?.(rulesetId, playerCount);
     setShowJoinCreateSheet(false);
   };
 
@@ -968,9 +984,16 @@ export function HomeScreen({
             </Text>
           </TouchableOpacity>
 
+          <View style={{ flex: 1 }} />
+
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => showToast("Notifications coming soon", "info")}
+            onPress={onNotifications}
+            accessibilityLabel={
+              unreadNotifications > 0
+                ? `Notifications, ${unreadNotifications} unread`
+                : "Notifications"
+            }
             style={{
               width: S(44),
               height: S(44),
@@ -989,10 +1012,39 @@ export function HomeScreen({
               fill="none"
               stroke="#fff"
               strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <Rect x="3" y="5" width="18" height="14" rx="2" />
-              <Path d="M3 7l9 7 9-7" />
+              <Path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6zM10 19a2 2 0 0 0 4 0" />
             </Svg>
+            {unreadNotifications > 0 ? (
+              <View
+                style={{
+                  position: "absolute",
+                  top: S(-3),
+                  right: S(-3),
+                  minWidth: S(18),
+                  height: S(18),
+                  borderRadius: S(9),
+                  paddingHorizontal: S(4),
+                  backgroundColor: palette.danger,
+                  borderWidth: S(1.5),
+                  borderColor: "#FF9AA5",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "Nunito_800ExtraBold",
+                    fontSize: S(10),
+                    color: "#FFFFFF",
+                  }}
+                >
+                  {unreadNotifications > 9 ? "9+" : unreadNotifications}
+                </Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -1015,10 +1067,12 @@ export function HomeScreen({
               viewBox="0 0 24 24"
               fill="none"
               stroke="#fff"
-              strokeWidth={2}
+              strokeWidth={1.9}
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
+              <Path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
               <Circle cx="12" cy="12" r="3" />
-              <Path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
             </Svg>
           </TouchableOpacity>
         </View>
@@ -1184,7 +1238,10 @@ export function HomeScreen({
               key={mode.key}
               mode={mode}
               size={s}
-              onPress={() => onLocked(mode.label)}
+              locked={mode.key !== "online"}
+              onPress={() =>
+                mode.key === "online" ? onQuickMatch?.() : onLocked(mode.label)
+              }
             />
           ))}
         </View>
@@ -1410,7 +1467,11 @@ function ModeTile({
   return (
     <TouchableOpacity activeOpacity={0.9} onPress={onPress}>
       <LinearGradient
-        colors={[palette.lockedTop, palette.lockedBottom]}
+        colors={
+          locked
+            ? [palette.lockedTop, palette.lockedBottom]
+            : [palette.cardTop, palette.cardBottom]
+        }
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
         style={{
@@ -1418,7 +1479,7 @@ function ModeTile({
           height: S(112),
           borderRadius: S(16),
           borderWidth: S(3),
-          borderColor: palette.lockedBorder,
+          borderColor: locked ? palette.lockedBorder : palette.gold,
           alignItems: "center",
           justifyContent: "center",
           gap: S(4),

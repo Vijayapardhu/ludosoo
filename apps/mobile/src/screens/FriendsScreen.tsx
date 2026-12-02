@@ -1,33 +1,22 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  TouchableOpacity,
+  Pressable,
+  ScrollView,
+  Share,
   StyleSheet,
-  Dimensions,
-  TextInput,
+  Text,
+  View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path } from "react-native-svg";
-import { colors, spacing, radii, typography } from "../theme";
 import { BottomNav } from "../components/BottomNav";
-
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-
-export type Friend = {
-  uid: string;
-  name: string;
-  status: "online" | "playing" | "offline";
-  avatarColor: string;
-};
-
-const SEED_FRIENDS: Friend[] = [
-  { uid: "f1", name: "Arjun", status: "online", avatarColor: "#2BA3F5" },
-  { uid: "f2", name: "Priya", status: "playing", avatarColor: "#E53946" },
-  { uid: "f3", name: "Rohan", status: "offline", avatarColor: "#22A858" },
-  { uid: "f4", name: "Sneha", status: "online", avatarColor: "#FFD21F" },
-  { uid: "f5", name: "Karan", status: "offline", avatarColor: "#9B5DE5" },
-];
+import { GameInput } from "../components/ui/GameInput";
+import {
+  GameSession,
+  type FriendResultView,
+  type FriendStateView,
+} from "../ws/GameSession";
+import { useDesignScale } from "../theme";
 
 const AVATAR_PALETTE = ["#2BA3F5", "#E53946", "#22A858", "#FFD21F", "#9B5DE5"];
 
@@ -36,43 +25,108 @@ type Props = {
   onHome?: () => void;
   onProfile?: () => void;
   onFriends?: () => void;
-  onInvite?: (friend: Friend) => void;
-  onAddFriend?: (name: string) => void;
+  /** Invite a friend into a match (App creates/uses the room). */
+  onInviteFriend?: (uid: string, name: string) => void;
 };
+
+function failureText(result: FriendResultView): string {
+  switch (result.failure) {
+    case "invalid_code":
+      return "Friend codes are 6 letters or numbers";
+    case "unknown_code":
+      return "No player has that code";
+    case "self_request":
+      return "That is your own code";
+    case "already_friends":
+      return "You are already friends";
+    case "request_exists":
+      return "Request already sent — waiting for them";
+    case "request_not_found":
+      return "That request is no longer available";
+    case "not_friends":
+      return "They are not on your friend list";
+    case "not_in_room":
+      return "Create a room before inviting";
+    default:
+      return result.message ?? "Something went wrong. Try again.";
+  }
+}
 
 export function FriendsScreen({
   onBack,
   onHome,
   onProfile,
   onFriends,
-  onInvite,
-  onAddFriend,
+  onInviteFriend,
 }: Props): React.ReactNode {
-  void onBack; // back arrow removed; navigation handled by bottom nav
-  const [friends, setFriends] = useState<Friend[]>(SEED_FRIENDS);
-  const [newName, setNewName] = useState("");
-  const [invited, setInvited] = useState<Record<string, boolean>>({});
+  void onBack;
+  const { s } = useDesignScale();
+  const [friends, setFriends] = useState<FriendStateView | null>(null);
+  const [codeInput, setCodeInput] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = GameSession.subscribe({
+      onFriends: (state) => setFriends(state),
+      onFriendResult: (result) => {
+        setBusy(false);
+        if (result.ok) {
+          if (result.action === "request") {
+            setCodeInput("");
+            setNotice(
+              result.autoAccepted
+                ? `${result.targetName ?? "They"} added you back — you are friends now`
+                : `Request sent to ${result.targetName ?? "your friend"}`,
+            );
+          } else if (result.action === "respond") {
+            setNotice(
+              result.autoAccepted ? "Friend added" : "Request declined",
+            );
+          } else if (result.action === "remove") {
+            setNotice("Friend removed");
+          } else if (result.action === "invite") {
+            setNotice(
+              result.delivered
+                ? "Invite sent — waiting for them to join"
+                : "Invite queued, but they are offline right now",
+            );
+          }
+          return;
+        }
+        setNotice(failureText(result));
+      },
+    });
+    GameSession.syncFriends();
+    return unsubscribe;
+  }, []);
 
   const addFriend = () => {
-    const name = newName.trim();
-    if (!name) return;
-    const uid = `local_${Date.now()}`;
-    const avatarColor =
-      AVATAR_PALETTE[friends.length % AVATAR_PALETTE.length] ?? "#2BA3F5";
-    const friend: Friend = { uid, name, status: "offline", avatarColor };
-    setFriends((prev) => [friend, ...prev]);
-    setNewName("");
-    onAddFriend?.(name);
+    const code = codeInput.trim().toUpperCase();
+    if (code.length !== 6) {
+      setNotice("Friend codes are 6 letters or numbers");
+      return;
+    }
+    setBusy(true);
+    GameSession.addFriend(code);
   };
 
-  const removeFriend = (uid: string) => {
-    setFriends((prev) => prev.filter((f) => f.uid !== uid));
+  const shareCode = async () => {
+    const code = friends?.code ?? "";
+    if (!code) return;
+    try {
+      await Share.share({
+        title: "Add me on LudoSoo",
+        message: `Add me on LudoSoo — my friend code is ${code}`,
+      });
+    } catch {
+      setNotice("Could not open the share menu");
+    }
   };
 
-  const invite = (f: Friend) => {
-    setInvited((prev) => ({ ...prev, [f.uid]: true }));
-    onInvite?.(f);
-  };
+  const friendList = friends?.friends ?? [];
+  const incoming = friends?.incoming ?? [];
+  const outgoing = friends?.outgoing ?? [];
 
   return (
     <View style={styles.root}>
@@ -82,94 +136,182 @@ export function FriendsScreen({
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <View style={styles.topBar}>
-        <Text style={styles.title}>Friends</Text>
-      </View>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: s * 110 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.topBar}>
+          <Text style={styles.title}>Friends</Text>
+        </View>
 
-      {/* Add friend */}
-      <View style={styles.addRow}>
-        <TextInput
-          style={styles.addInput}
-          placeholder="Add friend by name"
-          placeholderTextColor="#9CC2FF"
-          value={newName}
-          onChangeText={setNewName}
-          onSubmitEditing={addFriend}
-        />
-        <TouchableOpacity style={styles.addFriendBtn} onPress={addFriend}>
-          <Text style={styles.addFriendBtnText}>+ Add Friend</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.list}>
-        {friends.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>No friends yet. Add one above.</Text>
+        {/* Your share code */}
+        <Pressable
+          onPress={() => void shareCode()}
+          style={[styles.codeCard, { marginTop: s * 12 }]}
+        >
+          <View style={styles.codeInfo}>
+            <Text style={styles.codeLabel}>YOUR FRIEND CODE</Text>
+            <Text style={styles.codeValue}>
+              {friends?.code ? friends.code : "······"}
+            </Text>
           </View>
-        ) : (
-          friends.map((f) => (
-            <View key={f.uid} style={styles.friendRow}>
-              <View style={[styles.avatar, { backgroundColor: f.avatarColor }]}>
-                <Svg width={20} height={24} viewBox="0 0 28 34">
-                  <Circle cx="14" cy="17" r="6" fill="#fff" />
-                  <Path
-                    d="M8 16h12l4 16H4z"
-                    fill="none"
-                    stroke="#fff"
-                    strokeWidth={2}
-                  />
-                </Svg>
-              </View>
-              <View style={styles.info}>
-                <Text style={styles.friendName}>{f.name}</Text>
-                <View style={styles.statusWrap}>
-                  <View
-                    style={[
-                      styles.statusDot,
-                      f.status === "online" && styles.statusOnline,
-                      f.status === "playing" && styles.statusPlaying,
-                    ]}
-                  />
-                  <Text style={styles.statusText}>
-                    {f.status === "online"
-                      ? "Online"
-                      : f.status === "playing"
-                        ? "Playing"
-                        : "Offline"}
-                  </Text>
+          <View style={styles.shareBtn}>
+            <Text style={styles.shareBtnText}>SHARE</Text>
+          </View>
+        </Pressable>
+
+        {/* Add by code */}
+        <View style={styles.addRow}>
+          <GameInput
+            scale={s}
+            containerStyle={styles.addInput}
+            value={codeInput}
+            onChangeText={(text) => setCodeInput(text.toUpperCase())}
+            placeholder="Friend code"
+            maxLength={6}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            onSubmitEditing={addFriend}
+            returnKeyType="send"
+          />
+          <Pressable
+            onPress={addFriend}
+            disabled={busy}
+            style={[styles.addBtn, busy && styles.addBtnBusy]}
+          >
+            <Text style={styles.addBtnText}>ADD</Text>
+          </Pressable>
+        </View>
+
+        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
+        {incoming.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>FRIEND REQUESTS</Text>
+            {incoming.map((request) => (
+              <View key={request.requestId} style={styles.requestRow}>
+                <View style={styles.trainerInfo}>
+                  <Text style={styles.friendName}>{request.displayName}</Text>
+                  <Text style={styles.statusText}>wants to be friends</Text>
                 </View>
-              </View>
-              <TouchableOpacity
-                style={[
-                  styles.inviteBtn,
-                  invited[f.uid] && styles.inviteBtnSent,
-                ]}
-                onPress={() => invite(f)}
-                disabled={invited[f.uid]}
-              >
-                <Text style={styles.inviteBtnText}>
-                  {invited[f.uid] ? "Invited" : "Invite"}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.removeBtn}
-                onPress={() => removeFriend(f.uid)}
-              >
-                <Svg
-                  width={18}
-                  height={18}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#FF8A96"
-                  strokeWidth={2}
+                <Pressable
+                  onPress={() =>
+                    GameSession.respondFriend(request.requestId, true)
+                  }
+                  style={[styles.pillBtn, styles.acceptBtn]}
                 >
-                  <Path d="M5 5l14 14M19 5L5 19" />
-                </Svg>
-              </TouchableOpacity>
+                  <Text style={styles.pillText}>ACCEPT</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() =>
+                    GameSession.respondFriend(request.requestId, false)
+                  }
+                  style={[styles.pillBtn, styles.declineBtn]}
+                >
+                  <Text style={styles.pillText}>X</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>
+            {friendList.length > 0
+              ? `FRIENDS · ${friendList.length}`
+              : "FRIENDS"}
+          </Text>
+          {friendList.length === 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>No friends yet</Text>
+              <Text style={styles.emptyText}>
+                Share your code, or enter a friend’s code above.
+              </Text>
             </View>
-          ))
-        )}
-      </View>
+          ) : (
+            friendList.map((friend, index) => (
+              <View key={friend.uid} style={styles.friendRow}>
+                <View
+                  style={[
+                    styles.avatar,
+                    {
+                      backgroundColor:
+                        AVATAR_PALETTE[index % AVATAR_PALETTE.length],
+                    },
+                  ]}
+                >
+                  <Svg width={20} height={24} viewBox="0 0 28 34">
+                    <Circle cx="14" cy="17" r="6" fill="#fff" />
+                    <Path
+                      d="M8 16h12l4 16H4z"
+                      fill="none"
+                      stroke="#fff"
+                      strokeWidth={2}
+                    />
+                  </Svg>
+                </View>
+                <View style={styles.trainerInfo}>
+                  <Text style={styles.friendName}>{friend.displayName}</Text>
+                  <View style={styles.statusWrap}>
+                    <View
+                      style={[
+                        styles.statusDot,
+                        friend.status === "online" && styles.statusOnline,
+                        friend.status === "playing" && styles.statusPlaying,
+                      ]}
+                    />
+                    <Text style={styles.statusText}>
+                      {friend.status === "online"
+                        ? "Online"
+                        : friend.status === "playing"
+                          ? "In a match"
+                          : "Offline"}
+                    </Text>
+                  </View>
+                </View>
+                {onInviteFriend ? (
+                  <Pressable
+                    onPress={() =>
+                      onInviteFriend(friend.uid, friend.displayName)
+                    }
+                    style={styles.inviteBtn}
+                  >
+                    <Text style={styles.inviteBtnText}>INVITE</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={() => GameSession.removeFriend(friend.uid)}
+                  style={styles.removeBtn}
+                  accessibilityLabel={`Remove ${friend.displayName}`}
+                >
+                  <Svg
+                    width={16}
+                    height={16}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#FF8A96"
+                    strokeWidth={2.5}
+                  >
+                    <Path d="M5 5l14 14M19 5L5 19" />
+                  </Svg>
+                </Pressable>
+              </View>
+            ))
+          )}
+        </View>
+
+        {outgoing.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>SENT REQUESTS</Text>
+            {outgoing.map((request) => (
+              <View key={request.requestId} style={styles.outgoingRow}>
+                <Text style={styles.friendName}>{request.displayName}</Text>
+                <Text style={styles.pendingText}>PENDING</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
 
       <BottomNav
         active="friends"
@@ -183,79 +325,137 @@ export function FriendsScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 20,
-    paddingHorizontal: 16,
-  },
+  scroll: { paddingHorizontal: 16, paddingTop: 20 },
+  topBar: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: {
     flex: 1,
     fontFamily: "LilitaOne_400Regular",
     fontSize: 28,
     color: "#FFD34D",
   },
+  codeCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 16,
+    backgroundColor: "#0A2159",
+    borderWidth: 2,
+    borderColor: "#FFD34D",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  codeInfo: { flex: 1 },
+  codeLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    color: "#9CC2FF",
+  },
+  codeValue: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 26,
+    letterSpacing: 5,
+    color: "#FFD34D",
+  },
+  shareBtn: {
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: "#173F9E",
+    borderWidth: 2,
+    borderColor: "#7FA4F5",
+  },
+  shareBtnText: { color: "#fff", fontWeight: "900", fontSize: 12 },
   addRow: {
     flexDirection: "row",
+    alignItems: "center",
     gap: 8,
-    paddingHorizontal: 16,
     marginTop: 12,
-    marginBottom: 8,
   },
   addInput: {
     flex: 1,
+  },
+  addBtn: {
     height: 48,
+    paddingHorizontal: 18,
     borderRadius: 12,
-    backgroundColor: "#173F9E",
-    borderWidth: 2,
-    borderColor: "#7FA4F5",
-    paddingHorizontal: 12,
-    color: "#fff",
-    fontWeight: "700",
-  },
-  addFriendBtn: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingVertical: 0,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    backgroundColor: "#173F9E",
-    borderWidth: 2,
-    borderColor: "#7FA4F5",
     justifyContent: "center",
+    backgroundColor: "#22A858",
+    borderWidth: 2,
+    borderColor: "#86F2B9",
   },
-  addFriendBtnText: {
+  addBtnBusy: { opacity: 0.6 },
+  addBtnText: {
     fontFamily: "LilitaOne_400Regular",
-    fontSize: 14,
+    fontSize: 15,
     color: "#fff",
   },
-  list: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingBottom: 90,
-  },
-  empty: {
-    marginTop: 24,
-    alignItems: "center",
-  },
-  emptyText: {
+  notice: {
+    marginTop: 10,
     fontSize: 13,
     fontWeight: "800",
+    color: "#FFE9A8",
+  },
+  section: { marginTop: 18 },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+    color: "#9CC2FF",
+    marginBottom: 8,
+  },
+  empty: {
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: "#4F7BE0",
+    backgroundColor: "#12337F",
+    padding: 16,
+  },
+  emptyTitle: {
+    fontFamily: "LilitaOne_400Regular",
+    fontSize: 18,
+    color: "#fff",
+  },
+  emptyText: {
+    marginTop: 4,
+    fontSize: 13,
+    fontWeight: "700",
     color: "#DCE8FF",
   },
   friendRow: {
-    height: 64,
+    minHeight: 64,
     borderRadius: 16,
     backgroundColor: "#173F9E",
     borderWidth: 2,
     borderColor: "#4F7BE0",
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 10,
     marginBottom: 10,
+  },
+  requestRow: {
+    minHeight: 60,
+    borderRadius: 16,
+    backgroundColor: "#12337F",
+    borderWidth: 2,
+    borderColor: "#FFD34D",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 10,
+    marginBottom: 10,
+  },
+  outgoingRow: {
+    minHeight: 46,
+    borderRadius: 14,
+    backgroundColor: "#12337F",
+    borderWidth: 1,
+    borderColor: "#4F7BE0",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    marginBottom: 8,
   },
   avatar: {
     width: 44,
@@ -266,11 +466,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  info: { flex: 1 },
+  trainerInfo: { flex: 1 },
   friendName: {
     fontFamily: "LilitaOne_400Regular",
-    fontSize: 19,
-    letterSpacing: 0.5,
+    fontSize: 18,
+    letterSpacing: 0.4,
     color: "#fff",
   },
   statusWrap: {
@@ -290,20 +490,34 @@ const styles = StyleSheet.create({
   statusText: { fontSize: 12, fontWeight: "800", color: "#DCE8FF" },
   inviteBtn: {
     borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderWidth: 2,
     borderColor: "#F5B82E",
   },
-  inviteBtnSent: { borderColor: "#22A858", opacity: 0.7 },
-  inviteBtnText: { fontSize: 12, fontWeight: "800", color: "#fff" },
+  inviteBtnText: { fontSize: 12, fontWeight: "900", color: "#fff" },
   removeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
     borderColor: "#FF8A96",
+  },
+  pillBtn: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 2,
+  },
+  acceptBtn: { backgroundColor: "#167B41", borderColor: "#86F2B9" },
+  declineBtn: { backgroundColor: "#7F2437", borderColor: "#FF9AA3" },
+  pillText: { color: "#fff", fontWeight: "900", fontSize: 12 },
+  pendingText: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 1,
+    color: "#9CC2FF",
   },
 });

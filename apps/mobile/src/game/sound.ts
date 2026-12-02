@@ -8,7 +8,17 @@ import { Platform } from "react-native";
  * the effects are simply silent.
  */
 
-export type SfxKey = "dice" | "move" | "tick" | "capture" | "win" | "turn";
+export type SfxKey =
+  | "dice"
+  | "diceLand"
+  | "move"
+  | "tick"
+  | "pickup"
+  | "star"
+  | "capture"
+  | "home"
+  | "win"
+  | "turn";
 
 type AudioPlayerLike = {
   volume: number;
@@ -35,18 +45,37 @@ type HapticsModule = {
 };
 
 const SOURCES: Record<SfxKey, number> = {
-  dice: require("../../assets/sfx/dice.wav"),
+  dice: require("../../assets/sfx/dice-roll.mp3"),
+  diceLand: require("../../assets/sfx/diceLand.wav"),
   move: require("../../assets/sfx/move.wav"),
-  tick: require("../../assets/sfx/move.wav"),
-  capture: require("../../assets/sfx/capture.wav"),
+  tick: require("../../assets/sfx/tick.wav"),
+  pickup: require("../../assets/sfx/pickup.wav"),
+  star: require("../../assets/sfx/safe-wow.mp3"),
+  capture: require("../../assets/sfx/capture-fah.mp3"),
+  home: require("../../assets/sfx/token-home-yay.mp3"),
   win: require("../../assets/sfx/win.wav"),
   turn: require("../../assets/sfx/turn.wav"),
+};
+
+/** Per-effect loudness so cell ticks stay quiet and wins stay proud. */
+const VOLUMES: Record<SfxKey, number> = {
+  dice: 0.7,
+  diceLand: 0.75,
+  move: 0.55,
+  tick: 0.16,
+  pickup: 0.5,
+  star: 0.65,
+  capture: 0.8,
+  home: 0.8,
+  win: 0.9,
+  turn: 0.4,
 };
 
 let audioModule: AudioModule | null | undefined;
 let hapticsModule: HapticsModule | null | undefined;
 const players = new Map<SfxKey, AudioPlayerLike>();
 let soundEnabled = true;
+let hapticsEnabled = true;
 
 function getAudio(): AudioModule | null {
   if (audioModule !== undefined) return audioModule;
@@ -75,7 +104,7 @@ function player(key: SfxKey): AudioPlayerLike | null {
   if (!audio) return null;
   try {
     const created = audio.createAudioPlayer(SOURCES[key]);
-    created.volume = key === "tick" ? 0.18 : 0.8;
+    created.volume = VOLUMES[key];
     players.set(key, created);
     return created;
   } catch {
@@ -85,6 +114,11 @@ function player(key: SfxKey): AudioPlayerLike | null {
 
 export function setSoundEnabled(enabled: boolean): void {
   soundEnabled = enabled;
+}
+
+/** Haptics preference from Settings; off means no vibration at all. */
+export function setHapticsEnabled(enabled: boolean): void {
+  hapticsEnabled = enabled;
 }
 
 export function playSfx(key: SfxKey): void {
@@ -109,6 +143,7 @@ export type HapticKind =
   | "diceLand";
 
 export function haptic(kind: HapticKind): void {
+  if (!hapticsEnabled) return;
   const haptics = getHaptics();
   if (!haptics) return;
   try {

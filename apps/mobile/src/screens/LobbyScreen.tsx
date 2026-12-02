@@ -1,342 +1,421 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  TouchableOpacity,
+  Clipboard,
+  Pressable,
+  Share,
   StyleSheet,
-  Dimensions,
+  Text,
+  View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle, Path } from "react-native-svg";
-import { GameSession } from "../ws/GameSession";
-import { colors, spacing, radii, typography } from "../theme";
+import { GameBackground } from "../components/game/GameBackground";
+import {
+  GameSession,
+  type FriendStateView,
+  type QueueState,
+} from "../ws/GameSession";
+import { palette, useDesignScale } from "../theme";
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
-
-const HOST_PATH = "M3 8l4 4 5-7 5 7 4-4-2 11H5z";
-
-type Player = {
-  uid: string;
-  name: string;
-  color: string;
-  ready: boolean;
-  host?: boolean;
+type RoomPlayer = {
+  seat?: number;
+  /** Public display name the server puts on the seat label. */
+  displayName?: string;
+  connected?: boolean;
 };
 
-const MOCK_PLAYERS: Player[] = [
-  { uid: "you", name: "You", color: "#2BA3F5", ready: true, host: true },
-  { uid: "p2", name: "Player 2", color: "#E53946", ready: false },
-  { uid: "p3", name: "Waiting...", color: "#0A1F57", ready: false },
-  { uid: "p4", name: "Waiting...", color: "#0A1F57", ready: false },
-];
+type Props = {
+  onBack: () => void;
+  queueState: QueueState | null;
+  roomId: string | null;
+  roomState: Record<string, unknown> | null;
+  mySeat: number | null;
+};
 
-type Props = { onBack: () => void; onStart: () => void };
+export function LobbyScreen({
+  onBack,
+  queueState,
+  roomId,
+  roomState,
+  mySeat,
+}: Props): React.ReactNode {
+  const { s } = useDesignScale();
+  const [notice, setNotice] = useState("");
+  const [friendState, setFriendState] = useState<FriendStateView | null>(null);
+  const [invitedUids, setInvitedUids] = useState<string[]>([]);
+  const S = (value: number) => value * s;
 
-export function LobbyScreen({ onBack, onStart }: Props): React.ReactNode {
-  const [roomCode, setRoomCode] = useState("500329");
+  useEffect(() => {
+    const unsubscribe = GameSession.subscribe({
+      onFriends: (state) => setFriendState(state),
+      onFriendResult: (result) => {
+        if (result.action !== "invite") return;
+        setNotice(
+          result.ok
+            ? result.delivered
+              ? "Invite sent — waiting for them to join"
+              : "They are offline right now; invite again later"
+            : "Could not send that invite",
+        );
+      },
+    });
+    GameSession.syncFriends();
+    return unsubscribe;
+  }, []);
+  const players = Array.isArray(roomState?.players)
+    ? (roomState.players as RoomPlayer[])
+    : [];
+  const statePlayerCount = Number(roomState?.playerCount);
+  const playerCount =
+    queueState?.playerCount ??
+    (Number.isFinite(statePlayerCount) && statePlayerCount > 0
+      ? statePlayerCount
+      : 4);
+  const inQueue = !!queueState;
+  const title = inQueue ? "QUICK MATCH" : "PRIVATE ROOM";
+  const boardLabel = playerCount <= 4 ? "Classic board" : "Extended board";
+
+  const copyCode = () => {
+    if (!roomId) return;
+    Clipboard.setString(roomId);
+    setNotice("Room code copied");
+  };
+
+  const shareCode = async () => {
+    if (!roomId) return;
+    try {
+      await Share.share({
+        title: "Join my LudoSoo room",
+        message: `Join my LudoSoo room with code ${roomId}`,
+      });
+    } catch {
+      setNotice("Could not open the share menu");
+    }
+  };
 
   return (
-    <View style={styles.root}>
-      <LinearGradient
-        colors={["#2A62D6", "#123C9C", "#0A2159"]}
-        start={{ x: 0.25, y: 0.05 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Svg
-            width={20}
-            height={20}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#fff"
-            strokeWidth={3}
-          >
-            <Path d="M15 5l-7 7 7 7" />
-          </Svg>
-        </TouchableOpacity>
-        <Text style={styles.title}>ROOM</Text>
-        <View style={styles.modeChip}>Classic · 4 players</View>
-      </View>
+    <GameBackground>
+      <View style={[styles.root, { padding: S(18), paddingTop: S(52) }]}>
+        <Pressable
+          onPress={onBack}
+          style={styles.back}
+          accessibilityRole="button"
+        >
+          <Text style={styles.backText}>‹</Text>
+        </Pressable>
+        <Text style={[styles.eyebrow, { fontSize: S(12) }]}>{title}</Text>
+        <Text style={[styles.title, { fontSize: S(30) }]}>
+          {inQueue ? "Finding players" : "Waiting room"}
+        </Text>
+        <Text style={[styles.subtitle, { fontSize: S(14) }]}>
+          {inQueue
+            ? `${queueState.queuedPlayers} of ${playerCount} players found · ${boardLabel}`
+            : `Game starts automatically when all ${playerCount} seats are filled · ${boardLabel}`}
+        </Text>
 
-      <View style={styles.roomCard}>
-        <Text style={styles.roomLabel}>ROOM CODE</Text>
-        <Text style={styles.roomCode}>{roomCode}</Text>
-        <View style={styles.codeActions}>
-          <TouchableOpacity style={styles.codeBtn} onPress={() => {}}>
-            <Text style={styles.codeBtnText}>Copy</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.codeBtn} onPress={() => {}}>
-            <Text style={styles.codeBtnText}>Share</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <View style={styles.playersWrap}>
-        {MOCK_PLAYERS.map((p, i) => (
-          <View key={p.uid} style={styles.playerRow}>
-            <View style={[styles.avatar, { backgroundColor: p.color }]}>
-              {p.uid === "you" ||
-              p.uid === "p2" ||
-              p.uid === "p3" ||
-              p.uid === "p4" ? (
-                <Svg width={20} height={24} viewBox="0 0 28 34">
-                  <Path
-                    d="M14 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM8 16h12l4 16H4z"
-                    fill="#fff"
-                  />
-                </Svg>
-              ) : (
-                <Text style={styles.avatarPlaceholder}>?</Text>
-              )}
+        {roomId && !inQueue ? (
+          <View style={[styles.codeCard, { marginTop: S(22), padding: S(14) }]}>
+            <Text style={styles.codeLabel}>ROOM CODE</Text>
+            <Text style={[styles.code, { fontSize: S(42) }]}>{roomId}</Text>
+            <View style={[styles.actions, { gap: S(10), marginTop: S(8) }]}>
+              <Pressable onPress={copyCode} style={styles.actionButton}>
+                <Text style={styles.actionText}>Copy code</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void shareCode()}
+                style={styles.actionButton}
+              >
+                <Text style={styles.actionText}>Share invite</Text>
+              </Pressable>
             </View>
-            <Text
-              style={[
-                styles.name,
-                p.ready ? styles.nameReady : styles.nameNotReady,
-              ]}
-            >
-              {p.name}
+          </View>
+        ) : null}
+
+        {inQueue ? (
+          <View
+            style={[styles.queueCard, { marginTop: S(24), padding: S(18) }]}
+          >
+            <View style={styles.spinnerDot} />
+            <Text style={[styles.queueTitle, { fontSize: S(18) }]}>
+              Searching public queue
             </Text>
-            {p.host ? (
-              <Svg width={22} height={22} viewBox="0 0 24 24" fill="#FFD34D">
-                <Path d={HOST_PATH} />
-              </Svg>
-            ) : null}
-            {p.ready ? (
-              <View style={styles.readyChipOk}>
-                <Text style={styles.readyChipText}>Ready</Text>
-              </View>
-            ) : p.uid === "you" ? (
-              <View style={styles.readyChipWaiting}>
-                <Text style={styles.readyChipText}>Ready</Text>
-              </View>
-            ) : (
-              <TouchableOpacity style={styles.inviteBtn} onPress={() => {}}>
-                <Text style={styles.inviteBtnText}>Invite</Text>
-              </TouchableOpacity>
+            <Text style={styles.queueBody}>
+              You’ll be taken straight to the board when the table is full.
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.players, { marginTop: S(22), gap: S(8) }]}>
+            {Array.from(
+              { length: Math.max(2, Math.min(6, playerCount)) },
+              (_, seat) => {
+                const player = players.find(
+                  (candidate) => candidate.seat === seat,
+                );
+                const occupied = !!player;
+                const departed = occupied && player?.connected === false;
+                const isMe = occupied && !departed && seat === mySeat;
+                const seatName = (player?.displayName ?? "").trim();
+                const label = departed
+                  ? `${seatName || `Player ${seat + 1}`} left`
+                  : isMe
+                    ? `${seatName || "You"} (you)`
+                    : occupied
+                      ? seatName || `Player ${seat + 1}`
+                      : "Waiting for player";
+                return (
+                  <View key={seat} style={styles.playerRow}>
+                    <View
+                      style={[
+                        styles.seatBadge,
+                        {
+                          backgroundColor: occupied
+                            ? seatColor(seat)
+                            : "#0A1F57",
+                        },
+                      ]}
+                    >
+                      <Text style={styles.seatNumber}>{seat + 1}</Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.playerName,
+                        !occupied && styles.waitingName,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                    {isMe ? <Text style={styles.youTag}>YOU</Text> : null}
+                    {seat === 0 && occupied ? (
+                      <Text style={styles.hostTag}>HOST</Text>
+                    ) : null}
+                  </View>
+                );
+              },
             )}
           </View>
-        ))}
-      </View>
+        )}
 
-      <View style={styles.bottomWrap}>
-        <TouchableOpacity style={styles.btnStart} onPress={onStart}>
-          <Text style={styles.btnStartText}>START GAME</Text>
-        </TouchableOpacity>
-        <Text style={styles.startHint}>
-          Start unlocks when all players are ready.
-        </Text>
-        <TouchableOpacity style={styles.btnLeave} onPress={onBack}>
-          <Text style={styles.btnLeaveText}>Leave Room</Text>
-        </TouchableOpacity>
+        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
+        {!inQueue && roomId && (friendState?.friends.length ?? 0) > 0 ? (
+          <View style={[styles.friends, { marginTop: S(16), gap: S(6) }]}>
+            <Text style={styles.friendsLabel}>INVITE A FRIEND</Text>
+            {(friendState?.friends ?? []).slice(0, 4).map((friend) => {
+              const invited = invitedUids.includes(friend.uid);
+              return (
+                <View key={friend.uid} style={styles.friendRow}>
+                  <View
+                    style={[
+                      styles.friendDot,
+                      friend.status === "online" && styles.friendDotOnline,
+                      friend.status === "playing" && styles.friendDotPlaying,
+                    ]}
+                  />
+                  <Text style={styles.friendName} numberOfLines={1}>
+                    {friend.displayName}
+                  </Text>
+                  <Pressable
+                    disabled={invited}
+                    onPress={() => {
+                      GameSession.inviteFriend(friend.uid, roomId);
+                      setInvitedUids((prev) => [...prev, friend.uid]);
+                    }}
+                    style={[
+                      styles.friendInvite,
+                      invited && styles.friendInvited,
+                    ]}
+                  >
+                    <Text style={styles.friendInviteText}>
+                      {invited ? "SENT" : "INVITE"}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        <View style={styles.spacer} />
+        <Pressable
+          onPress={onBack}
+          style={[styles.leave, { minHeight: S(56) }]}
+        >
+          <Text style={[styles.leaveText, { fontSize: S(16) }]}>
+            {inQueue ? "CANCEL SEARCH" : "LEAVE ROOM"}
+          </Text>
+        </Pressable>
       </View>
-    </View>
+    </GameBackground>
+  );
+}
+
+function seatColor(seat: number): string {
+  return (
+    ["#E53946", "#22A858", "#FFD21F", "#2BA3F5", "#9B5DE5", "#FF8A1F"][seat] ??
+    palette.blue
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  topBar: {
-    position: "absolute",
-    top: 20,
-    left: 16,
-    right: 16,
+  back: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#0A1F57",
+    borderWidth: 2,
+    borderColor: palette.gold,
+    marginBottom: 18,
+  },
+  backText: { color: "#FFFFFF", fontSize: 32, lineHeight: 34, marginTop: -4 },
+  eyebrow: {
+    color: palette.gold,
+    fontFamily: "Nunito_800ExtraBold",
+    letterSpacing: 1.5,
+  },
+  title: { color: "#FFFFFF", fontFamily: "LilitaOne_400Regular", marginTop: 4 },
+  subtitle: { color: "#DCE8FF", lineHeight: 21, marginTop: 6 },
+  codeCard: {
+    borderRadius: 18,
+    alignItems: "center",
+    backgroundColor: "#0A1F57",
+    borderWidth: 2,
+    borderColor: palette.gold,
+  },
+  codeLabel: {
+    color: "#DCE8FF",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1,
+  },
+  code: {
+    color: palette.gold,
+    fontFamily: "LilitaOne_400Regular",
+    letterSpacing: 7,
+  },
+  actions: { flexDirection: "row", width: "100%" },
+  actionButton: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#173F9E",
+    borderWidth: 1,
+    borderColor: "#7FA4F5",
+  },
+  actionText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
+  players: { flexDirection: "column" },
+  playerRow: {
+    minHeight: 56,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#4F7BE0",
+    backgroundColor: "#173F9E",
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+    paddingHorizontal: 10,
   },
-  backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#0A1F57",
-    borderWidth: 2,
-    borderColor: "#F5B82E",
+  seatBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
-  title: {
+  seatNumber: { color: "#FFFFFF", fontSize: 13, fontWeight: "900" },
+  playerName: {
     flex: 1,
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 28,
-    color: "#FFD34D",
+    color: "#FFFFFF",
+    fontFamily: "Nunito_800ExtraBold",
+    fontSize: 15,
   },
-  modeChip: {
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: "#0A1F57",
-    borderWidth: 2,
-    borderColor: "#FF6B7A",
-  },
-  roomCard: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    top: 84,
+  waitingName: { color: "#B9CBF5" },
+  youTag: { color: "#86F2B9", fontSize: 10, fontWeight: "900" },
+  hostTag: { color: palette.gold, fontSize: 10, fontWeight: "900" },
+  queueCard: {
     borderRadius: 18,
     backgroundColor: "#0A1F57",
-    borderWidth: 3,
-    borderColor: "#F5B82E",
-    padding: 12,
-    alignItems: "center",
-  },
-  roomLabel: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#DCE8FF",
-  },
-  roomCode: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 44,
-    letterSpacing: 8,
-    color: "#FFD34D",
-    marginTop: 4,
-  },
-  codeActions: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 6,
-  },
-  codeBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: "#173F9E",
-    borderWidth: 2,
-    borderColor: "#7FA4F5",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  codeBtnText: {
-    fontSize: 16,
-    color: "#fff",
-  },
-  playersWrap: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    top: 290,
-  },
-  playerRow: {
-    height: 64,
-    borderRadius: 16,
-    backgroundColor: "#173F9E",
     borderWidth: 2,
     borderColor: "#4F7BE0",
+    alignItems: "center",
+  },
+  spinnerDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: palette.gold,
+    marginBottom: 12,
+  },
+  queueTitle: { color: "#FFFFFF", fontFamily: "LilitaOne_400Regular" },
+  queueBody: {
+    color: "#B9CBF5",
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: 6,
+  },
+  notice: {
+    color: "#86F2B9",
+    fontSize: 12,
+    marginTop: 10,
+    textAlign: "center",
+  },
+  spacer: { flex: 1 },
+  friends: { flexDirection: "column" },
+  friendsLabel: {
+    color: "#9CC2FF",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+  },
+  friendRow: {
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#4F7BE0",
+    backgroundColor: "#12337F",
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 10,
-    marginBottom: 10,
   },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 3,
-    borderColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
+  friendDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: "#5C79C4",
   },
-  avatarPlaceholder: {
-    color: "#B9CBF5",
-    fontSize: 20,
-  },
-  name: {
+  friendDotOnline: { backgroundColor: "#22A858" },
+  friendDotPlaying: { backgroundColor: "#F5B82E" },
+  friendName: {
     flex: 1,
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 19,
-    letterSpacing: 0.5,
-    color: "#fff",
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
   },
-  nameReady: {
-    color: "#fff",
-  },
-  nameNotReady: {
-    color: "#B9CBF5",
-  },
-  readyChipOk: {
-    borderRadius: 12,
+  friendInvite: {
+    borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    backgroundColor: "#12663A",
-  },
-  readyChipWaiting: {
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: "#0A1F57",
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: "#F5B82E",
   },
-  readyChipText: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#fff",
-  },
-  inviteBtn: {
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderWidth: 2,
-    borderColor: "#F5B82E",
-  },
-  inviteBtnText: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#fff",
-  },
-  bottomWrap: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    bottom: 28,
-    gap: 8,
-  },
-  btnStart: {
-    width: "100%",
-    height: 56,
+  friendInvited: { borderColor: "#22A858", opacity: 0.7 },
+  friendInviteText: { color: "#FFFFFF", fontSize: 11, fontWeight: "900" },
+  leave: {
     borderRadius: 14,
-    backgroundColor: "#E59A0B",
-    borderWidth: 3,
-    borderColor: "#fff3c4",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-  },
-  btnStartText: {
-    fontFamily: "LilitaOne_400Regular",
-    fontSize: 24,
-    letterSpacing: 0.5,
-    color: "#2B1A00",
-  },
-  startHint: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#DCE8FF",
-    textAlign: "center",
-    marginVertical: 8,
-  },
-  btnLeave: {
-    width: "100%",
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: "#0A1F57",
-    borderWidth: 2,
-    borderColor: "#FF6B7A",
+    borderWidth: 1,
+    borderColor: "#FF9AA3",
+    backgroundColor: "#7F2437",
     alignItems: "center",
     justifyContent: "center",
   },
-  btnLeaveText: {
+  leaveText: {
+    color: "#FFFFFF",
     fontFamily: "LilitaOne_400Regular",
-    fontSize: 19,
-    letterSpacing: 0.5,
-    color: "#FFB3BB",
+    letterSpacing: 0.6,
   },
 });
