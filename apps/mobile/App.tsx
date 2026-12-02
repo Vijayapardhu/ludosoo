@@ -1,8 +1,6 @@
 import "@react-native-firebase/app";
 import React, { useState, useEffect, useRef } from "react";
 import { BackHandler, Platform } from "react-native";
-import { useFonts, LilitaOne_400Regular } from "@expo-google-fonts/lilita-one";
-import { Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
 import { AuthProvider, useAuth } from "./src/auth/AuthContext";
 import {
   GameSession,
@@ -698,18 +696,6 @@ function AppInner() {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({
-    LilitaOne_400Regular,
-    Nunito_700Bold,
-    Nunito_800ExtraBold,
-  });
-  if (!fontsLoaded) {
-    return (
-      <ScreenBackground>
-        <Loader label="Loading fonts..." />
-      </ScreenBackground>
-    );
-  }
   return (
     <AuthProvider>
       <AppInner />
