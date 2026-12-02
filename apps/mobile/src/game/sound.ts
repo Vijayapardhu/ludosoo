@@ -1,11 +1,16 @@
 import { Platform } from "react-native";
+import {
+  createAudioPlayer,
+  setAudioModeAsync,
+  type AudioPlayer,
+} from "expo-audio";
 
 /**
  * Sound + haptics for the game screen.
  *
- * Both native modules are loaded lazily and defensively: if a native module is
- * missing or fails to initialise on the current build, gameplay continues and
- * the effects are simply silent.
+ * Uses expo-audio (native audio). Initialised once on App startup via
+ * initAudio(). If the native module is missing or fails on the current build,
+ * gameplay continues silently.
  */
 
 export type SfxKey =
@@ -19,16 +24,6 @@ export type SfxKey =
   | "home"
   | "win"
   | "turn";
-
-type AudioPlayerLike = {
-  volume: number;
-  play: () => void;
-  seekTo: (seconds: number) => Promise<void>;
-};
-
-type AudioModule = {
-  createAudioPlayer: (source: number) => AudioPlayerLike;
-};
 
 type HapticsModule = {
   impactAsync: (style: string) => Promise<void>;
@@ -71,44 +66,41 @@ const VOLUMES: Record<SfxKey, number> = {
   turn: 0.4,
 };
 
-let audioModule: AudioModule | null | undefined;
-let hapticsModule: HapticsModule | null | undefined;
-const players = new Map<SfxKey, AudioPlayerLike>();
+const players = new Map<SfxKey, AudioPlayer>();
+let audioInitialized = false;
 let soundEnabled = true;
 let hapticsEnabled = true;
 
-function getAudio(): AudioModule | null {
-  if (audioModule !== undefined) return audioModule;
+/** Initialise expo-audio once on app startup. Call from App.tsx. */
+export async function initAudio(): Promise<void> {
+  if (audioInitialized) return;
   try {
-    audioModule = require("expo-audio") as AudioModule;
-  } catch {
-    audioModule = null;
+    await setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldPlayInBackground: false,
+      interruptionModeAndroid: "duckOthers",
+    });
+    for (const [key, asset] of Object.entries(SOURCES) as [SfxKey, number][]) {
+      const player = createAudioPlayer(asset);
+      player.volume = VOLUMES[key];
+      players.set(key, player);
+    }
+    audioInitialized = true;
+  } catch (err) {
+    console.warn("Audio init failed:", err);
+    audioInitialized = false;
   }
-  return audioModule ?? null;
 }
 
-function getHaptics(): HapticsModule | null {
-  if (hapticsModule !== undefined) return hapticsModule;
+export function playSfx(key: SfxKey): void {
+  if (!soundEnabled || !audioInitialized) return;
+  const player = players.get(key);
+  if (!player) return;
   try {
-    hapticsModule = require("expo-haptics") as HapticsModule;
+    void player.seekTo(0);
+    player.play();
   } catch {
-    hapticsModule = null;
-  }
-  return hapticsModule ?? null;
-}
-
-function player(key: SfxKey): AudioPlayerLike | null {
-  const existing = players.get(key);
-  if (existing) return existing;
-  const audio = getAudio();
-  if (!audio) return null;
-  try {
-    const created = audio.createAudioPlayer(SOURCES[key]);
-    created.volume = VOLUMES[key];
-    players.set(key, created);
-    return created;
-  } catch {
-    return null;
+    // audio is decorative; never break gameplay
   }
 }
 
@@ -119,18 +111,6 @@ export function setSoundEnabled(enabled: boolean): void {
 /** Haptics preference from Settings; off means no vibration at all. */
 export function setHapticsEnabled(enabled: boolean): void {
   hapticsEnabled = enabled;
-}
-
-export function playSfx(key: SfxKey): void {
-  if (!soundEnabled) return;
-  const p = player(key);
-  if (!p) return;
-  try {
-    void p.seekTo(0);
-    p.play();
-  } catch {
-    // audio is decorative; never break gameplay
-  }
 }
 
 export type HapticKind =
@@ -144,8 +124,12 @@ export type HapticKind =
 
 export function haptic(kind: HapticKind): void {
   if (!hapticsEnabled) return;
-  const haptics = getHaptics();
-  if (!haptics) return;
+  let haptics: HapticsModule | null = null;
+  try {
+    haptics = require("expo-haptics") as HapticsModule;
+  } catch {
+    return;
+  }
   try {
     if (kind === "success") {
       void haptics.notificationAsync(haptics.NotificationFeedbackType.Success);

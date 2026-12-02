@@ -32,6 +32,7 @@ import {
   loadPlayerProfile,
   savePlayerProfile,
 } from "./src/offline/playerProfile";
+import { initAudio } from "./src/game/sound";
 import { getPreferences, loadPreferences } from "./src/settings/preferences";
 import {
   loadNotifications,
@@ -113,6 +114,7 @@ function AppInner() {
 
   // Restore the name/avatar picked on this device so returning players skip setup.
   useEffect(() => {
+    void initAudio();
     void (async () => {
       const stored = await loadPlayerProfile();
       if (!stored) return;
