@@ -2,8 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>LudoSoo - Ludo with friends, in your browser</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>LudoSoo - Ludo with friends</title>
     <meta
       name="description"
       content="LudoSoo is a free, server-authoritative Ludo game for Android. Play pass-n-play, quick match with players online, or invite friends to a private room."
@@ -13,13 +13,13 @@
     <style>
       :root {
         --navy: #0b1b3c;
-        --navy-2: #12264f;
         --line: #26406f;
         --gold: #f5c542;
         --text: #eaf1ff;
         --muted: #afc2e4;
       }
       * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
       html, body { margin: 0; padding: 0; }
       body {
         background:
@@ -28,62 +28,164 @@
         color: var(--text);
         font-family: ui-rounded, "Nunito", "Segoe UI", system-ui, sans-serif;
         min-height: 100vh;
+        min-height: 100dvh;
         display: flex;
         flex-direction: column;
+        overflow-x: hidden;
       }
+
+      /* ---------- header ---------- */
       header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 22px clamp(18px, 5vw, 64px);
+        gap: 12px;
+        padding: max(16px, env(safe-area-inset-top)) clamp(16px, 5vw, 64px) 16px;
       }
-      .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; letter-spacing: 0.4px; }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        letter-spacing: 0.4px;
+        font-size: clamp(16px, 4vw, 20px);
+        white-space: nowrap;
+      }
       .dot {
-        width: 26px; height: 26px; border-radius: 8px;
+        flex: none;
+        width: 24px; height: 24px; border-radius: 7px;
         background: conic-gradient(#ef4444 0 25%, #22c55e 0 50%, #3b82f6 0 75%, var(--gold) 0);
         box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
       }
-      main { flex: 1; display: grid; place-items: center; padding: 24px clamp(18px, 5vw, 64px) 72px; }
-      .hero { max-width: 760px; text-align: center; }
+      .header-cta {
+        padding: 10px 16px;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+
+      /* ---------- main ---------- */
+      main {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: clamp(16px, 4vw, 48px) clamp(16px, 5vw, 64px) clamp(48px, 8vw, 80px);
+      }
+      .hero {
+        width: 100%;
+        max-width: 760px;
+        text-align: center;
+      }
       .badge {
-        display: inline-block; padding: 7px 14px; border-radius: 999px;
-        border: 1px solid var(--line); color: var(--muted); font-size: 13px; letter-spacing: 0.6px;
+        display: inline-block;
+        padding: 7px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        font-size: clamp(11px, 2.8vw, 13px);
+        letter-spacing: 0.6px;
         text-transform: uppercase;
       }
-      h1 { font-size: clamp(38px, 7vw, 68px); line-height: 1.05; margin: 22px 0 16px; letter-spacing: -1px; }
+      h1 {
+        font-size: clamp(32px, 8vw, 64px);
+        line-height: 1.08;
+        margin: clamp(16px, 4vw, 24px) 0 clamp(12px, 3vw, 16px);
+        letter-spacing: -1px;
+        text-wrap: balance;
+      }
       h1 span { color: var(--gold); }
-      p { color: var(--muted); font-size: clamp(16px, 2vw, 19px); line-height: 1.6; margin: 0 auto 34px; max-width: 620px; }
-      .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+      .lede {
+        color: var(--muted);
+        font-size: clamp(15px, 3.6vw, 19px);
+        line-height: 1.6;
+        margin: 0 auto clamp(24px, 5vw, 34px);
+        max-width: 620px;
+      }
+
+      /* ---------- buttons ---------- */
+      .cta {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
       .btn {
-        display: inline-flex; align-items: center; gap: 10px;
-        padding: 16px 26px; border-radius: 16px; font-weight: 800; font-size: 17px;
-        text-decoration: none; border: 1.5px solid transparent; transition: transform 0.12s ease, filter 0.12s ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 15px 24px;
+        border-radius: 16px;
+        font-weight: 800;
+        font-size: clamp(15px, 3.8vw, 17px);
+        text-decoration: none;
+        border: 1.5px solid transparent;
+        transition: transform 0.12s ease, filter 0.12s ease;
+        min-height: 48px;
       }
       .btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+      .btn:active { transform: translateY(0); }
       .btn-primary { background: var(--gold); color: #101b33; }
-      .btn-ghost { border-color: var(--line); color: var(--text); background: rgba(255, 255, 255, 0.03); }
-      .features {
-        display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        margin: 54px auto 0; max-width: 900px; text-align: left;
+      .btn-ghost {
+        border-color: var(--line);
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.03);
       }
-      .card { border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); border-radius: 18px; padding: 20px; }
-      .card h3 { margin: 0 0 8px; font-size: 17px; }
-      .card p { margin: 0; font-size: 14px; line-height: 1.55; }
-      footer { padding: 22px clamp(18px, 5vw, 64px); border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; gap: 18px; flex-wrap: wrap; }
+
+      /* ---------- features ---------- */
+      .features {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        margin: clamp(36px, 7vw, 54px) auto 0;
+        max-width: 900px;
+        text-align: left;
+      }
+      .card {
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 18px;
+        padding: 18px;
+      }
+      .card h3 { margin: 0 0 8px; font-size: clamp(15px, 3.8vw, 17px); }
+      .card p { margin: 0; font-size: clamp(13px, 3.3vw, 14px); line-height: 1.55; }
+
+      /* ---------- footer ---------- */
+      footer {
+        padding: 20px clamp(16px, 5vw, 64px) max(20px, env(safe-area-inset-bottom));
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 13px;
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
       footer a { color: var(--muted); }
+
+      /* ---------- small screens ---------- */
+      @media (max-width: 480px) {
+        .cta { flex-direction: column; align-items: stretch; }
+        .cta .btn { width: 100%; }
+        .header-cta { display: none; }
+        .features { grid-template-columns: 1fr; }
+        h1 { letter-spacing: -0.5px; }
+      }
     </style>
   </head>
   <body>
     <header>
       <div class="brand"><span class="dot" aria-hidden="true"></span> LudoSoo</div>
-      <a class="btn btn-ghost" style="padding: 10px 16px; font-size: 14px" href="#download">Get the app</a>
+      <a class="btn btn-ghost header-cta" href="#download">Get the app</a>
     </header>
 
     <main>
       <div class="hero">
         <span class="badge">Free on Android</span>
         <h1>Ludo with friends.<br /><span>No sign-up wall.</span></h1>
-        <p>
+        <p class="lede">
           Classic Ludo on a real board, with smooth tokens, sound and haptics.
           Play on one phone, quick-match players online, or invite friends to a private room.
         </p>
